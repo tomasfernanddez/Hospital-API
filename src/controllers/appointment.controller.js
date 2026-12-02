@@ -13,7 +13,16 @@ import {
   toAppointmentResponse,
 } from "../dtos/appointment.dto.js";
 
-// Asociaciones que incluimos en las respuestas.
+import {
+  getDoctorScope,
+} from "../utils/doctor-scope.js";
+
+import {
+  getPagination,
+  toPaginationResponse,
+} from "../utils/pagination.js";
+
+// Asociaciones incluidas en las respuestas.
 const parties = [
   {
     model: Patient,
@@ -33,20 +42,51 @@ const appointmentOrder = [
   ["id", "ASC"],
 ];
 
+// ==========================================
+// CONTROL DE ACCESO - BOLA
+// ==========================================
+
+async function getAppointmentScope(req) {
+  const doctorId = await getDoctorScope(req.auth);
+
+  if (doctorId === null) {
+    return {};
+  }
+
+  return {
+    doctorId,
+  };
+}
+
+// ==========================================
+// CONSULTAS
+// ==========================================
+
 // GET /api/appointments
 export const listAppointments = async (req, res) => {
-  const appointments = await Appointment.findAll({
-    include: parties,
-    order: appointmentOrder,
-  });
+  const pagination = getPagination(req.query);
+  const where = await getAppointmentScope(req);
+
+  const { count, rows } =
+    await Appointment.findAndCountAll({
+      where,
+      include: parties,
+      order: appointmentOrder,
+      limit: pagination.limit,
+      offset: pagination.offset,
+      distinct: true,
+    });
 
   res.json({
-    data: appointments.map(toAppointmentResponse),
+    data: rows.map(toAppointmentResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
 // GET /api/appointments/search
 export const searchAppointments = async (req, res) => {
+  const pagination = getPagination(req.query);
+
   const {
     doctorId,
     date,
@@ -54,11 +94,30 @@ export const searchAppointments = async (req, res) => {
     patientName,
   } = req.validatedQuery;
 
-  const where = {};
+  const scope = await getAppointmentScope(req);
+
+  const where = {
+    ...scope,
+  };
+
   const patientWhere = {};
 
   // Filtrar por medico.
   if (doctorId !== undefined) {
+    // Impedir consultas de turnos de otro medico.
+    if (
+      scope.doctorId !== undefined &&
+      Number(doctorId) !== Number(scope.doctorId)
+    ) {
+      throw new AppError(
+        "Insufficient permissions for this resource",
+        {
+          status: 403,
+          code: "FORBIDDEN",
+        },
+      );
+    }
+
     where.doctorId = doctorId;
   }
 
@@ -113,25 +172,33 @@ export const searchAppointments = async (req, res) => {
     parties[1],
   ];
 
-  const appointments = await Appointment.findAll({
-    where,
-    include,
-    order: appointmentOrder,
-  });
+  const { count, rows } =
+    await Appointment.findAndCountAll({
+      where,
+      include,
+      order: appointmentOrder,
+      limit: pagination.limit,
+      offset: pagination.offset,
+      distinct: true,
+    });
 
   res.json({
-    data: appointments.map(toAppointmentResponse),
+    data: rows.map(toAppointmentResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
 // GET /api/appointments/:id
 export const getAppointmentById = async (req, res) => {
-  const appointment = await Appointment.findByPk(
-    req.resourceId,
-    {
-      include: parties,
+  const scope = await getAppointmentScope(req);
+
+  const appointment = await Appointment.findOne({
+    where: {
+      id: req.resourceId,
+      ...scope,
     },
-  );
+    include: parties,
+  });
 
   if (!appointment) {
     throw new AppError("Appointment not found", {
@@ -145,11 +212,14 @@ export const getAppointmentById = async (req, res) => {
   });
 };
 
+// ==========================================
+// CREACION
+// ==========================================
+
 // POST /api/appointments
 export const createAppointment = async (req, res) => {
   const appointment = await Appointment.create(req.dto);
 
-  // Cargar el paciente y el medico asociados.
   await appointment.reload({
     include: parties,
   });
@@ -161,6 +231,10 @@ export const createAppointment = async (req, res) => {
       data: toAppointmentResponse(appointment),
     });
 };
+
+// ==========================================
+// ACTUALIZACION
+// ==========================================
 
 // PATCH /api/appointments/:id
 export const updateAppointment = async (req, res) => {
@@ -180,7 +254,6 @@ export const updateAppointment = async (req, res) => {
 
   const isCancelling = req.dto.status === "CANCELLED";
 
-  // No se puede cancelar dos veces el mismo turno.
   if (
     isCancelling &&
     appointment.status === "CANCELLED"
@@ -194,7 +267,6 @@ export const updateAppointment = async (req, res) => {
     );
   }
 
-  // La fecha de cancelacion la establece el servidor.
   await appointment.update({
     ...req.dto,
     ...(isCancelling
@@ -210,6 +282,10 @@ export const updateAppointment = async (req, res) => {
     data: toAppointmentResponse(appointment),
   });
 };
+
+// ==========================================
+// ELIMINACION
+// ==========================================
 
 // DELETE /api/appointments/:id
 export const deleteAppointment = async (req, res) => {

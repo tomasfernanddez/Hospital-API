@@ -3,14 +3,24 @@ import { Specialty } from "../models/index.js";
 import { AppError } from "../errors/app-error.js";
 import { toSpecialtyResponse } from "../dtos/specialty.dto.js";
 
+import {
+  getPagination,
+  toPaginationResponse,
+} from "../utils/pagination.js";
+
 // GET /api/specialties
 export const listSpecialties = async (req, res) => {
-  const specialties = await Specialty.findAll({
+  const pagination = getPagination(req.query);
+
+  const { count, rows } = await Specialty.findAndCountAll({
     order: [["id", "ASC"]],
+    limit: pagination.limit,
+    offset: pagination.offset,
   });
 
   res.json({
-    data: specialties.map(toSpecialtyResponse),
+    data: rows.map(toSpecialtyResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 

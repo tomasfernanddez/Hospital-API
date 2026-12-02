@@ -1,0 +1,5487 @@
+{
+  "info": {
+    "_postman_id": "c9c1faad-b13c-4a1e-88e0-1ed524486ce2",
+    "name": "Hospital API - Clase 9",
+    "description": "Ejecutar en orden, una iteracion, contra base de desarrollo con seed. Incluye CRUD, JWT, roles, BOLA, BOPLA, paginacion y refresh. No usar en produccion.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60153842",
+    "_collection_link": "https://go.postman.co/collection/60153842-c9c1faad-b13c-4a1e-88e0-1ed524486ce2?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "01 - Health check",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "_lastExecutionId": "04142682-79f0-4dc9-9e36-17cfce376869",
+                "exec": [
+                  "const nonce = String(Date.now()).slice(-8) + String(Math.floor(Math.random()*1000)).padStart(3,\"0\");",
+                  "pm.collectionVariables.set(\"runId\",nonce);",
+                  "pm.collectionVariables.set(\"docNumber\",String(10000000 + Math.floor(Math.random()*89999999)));",
+                  "pm.collectionVariables.set(\"doctorLicense\",\"MN-\"+nonce);",
+                  "pm.collectionVariables.set(\"nurseLicense\",\"EN-\"+nonce);",
+                  "pm.collectionVariables.set(\"testEmail\",\"hospital.postman.\"+nonce+\"@example.test\");",
+                  "pm.collectionVariables.set(\"testPassword\",\"Demo_\"+nonce+\"!\");",
+                  "const at = new Date(Date.now()+86400000+Math.floor(Math.random()*3600000));",
+                  "pm.collectionVariables.set(\"appointmentDate\",at.toISOString().slice(0,10));",
+                  "pm.collectionVariables.set(\"appointmentAt\",at.toISOString());",
+                  "pm.collectionVariables.set(\"otherAppointmentAt\",new Date(at.getTime()+86400000).toISOString());",
+                  "pm.environment.unset(\"accessToken\");",
+                  "for(const k of [\"patientId\",\"doctorId\",\"nurseId\",\"userId\",\"appointmentId\",\"specialtyId\",\"seedDoctorId\",\"ownAppointmentId\",\"ownPatientId\",\"oldRefresh\"]) pm.collectionVariables.unset(k);",
+                  "for(const k of [\"adminToken\",\"rotatedRefresh\",\"ownDocNumber\",\"ownAppointmentAt\"]) pm.collectionVariables.unset(k);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "f335fc31-5021-42fc-b990-4c1caa17d80d",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Health ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "01 - Health check"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth - inicio",
+      "item": [
+        {
+          "name": "Sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Codigo UNAUTHENTICATED\", () => pm.expect(pm.response.json().error.code).to.eql(\"UNAUTHENTICATED\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "JWT alterado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{auth_secret_0i88}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login incorrecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Codigo INVALID_CREDENTIALS\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_CREDENTIALS\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"incorrect-password\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                  "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);",
+                  "if(pm.response.code===200) pm.collectionVariables.set(\"adminToken\",pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Perfil ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rol y perfil sin credenciales\",()=>{const d=pm.response.json().data;pm.expect(d.role).to.eql(\"ADMIN\");pm.expect(d.isActive).to.eql(true);pm.expect(d).not.to.have.property(\"passwordHash\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Specialties",
+      "item": [
+        {
+          "name": "01 - Listar especialidades",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "3bc49d5a-5624-456e-8828-5a6e4d088b50",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data=pm.response.json().data;",
+                  "pm.test(\"Catalogo no vacio (ejecutar db:seed)\",()=>pm.expect(data).to.be.an(\"array\").that.is.not.empty);",
+                  "if(data.length)pm.collectionVariables.set(\"specialtyId\",data[0].id);",
+                  "})();",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/specialties",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "specialties"
+              ]
+            },
+            "description": "01 - Listar especialidades"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Obtener especialidad por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "777d9ac9-ad72-464e-a12c-e9aaaacfb09a",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"name\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/specialties/{{specialtyId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "specialties",
+                "{{specialtyId}}"
+              ]
+            },
+            "description": "02 - Obtener especialidad por ID"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - ID inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "f0180c51-2d54-48f3-883c-1cf16069e6b6",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/specialties/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "specialties",
+                "2147483647"
+              ]
+            },
+            "description": "03 - ID inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "c6c57513-c61f-4b4e-b510-8b5144a76b32",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/specialties/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "specialties",
+                "abc"
+              ]
+            },
+            "description": "04 - ID invalido (400)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Patients",
+      "item": [
+        {
+          "name": "01 - Crear paciente (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "42d06a41-8e8c-4f4a-b204-a2cfbdc3a0ec",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"firstName\"); pm.expect(data).to.have.property(\"lastName\"); pm.expect(data).to.have.property(\"documentNumber\"); pm.expect(data).to.have.property(\"birthDate\");});",
+                  "pm.collectionVariables.set(\"patientId\", data.id);",
+                  "pm.test(\"Location\",()=>pm.expect(pm.response.headers.get(\"Location\")).to.match(/^\\/api\\/patients\\/\\d+$/));",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ada {{runId}}\",\n  \"lastName\": \"Lovelace\",\n  \"documentNumber\": \"{{docNumber}}\",\n  \"birthDate\": \"1985-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "description": "01 - Crear paciente (201)"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Obtener paciente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "1426a084-c6bb-4daf-92f7-cd27406cf999",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"firstName\"); pm.expect(data).to.have.property(\"lastName\"); pm.expect(data).to.have.property(\"documentNumber\"); pm.expect(data).to.have.property(\"birthDate\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "02 - Obtener paciente (200)"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Actualizar paciente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "d5bd03e1-0174-4fbd-bfc4-9be73114d44d",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"lastName\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Lovelace-Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "03 - Actualizar paciente (200)"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Buscar paciente por apellido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "8787b8b6-5866-4639-b8b5-4c99d5c31836",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/search?keywords=Lovelace",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keywords",
+                  "value": "Lovelace"
+                }
+              ]
+            },
+            "description": "04 - Buscar paciente por apellido"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Listar pacientes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "85c38ddb-421b-41f5-91dc-1b48ec5ba4fc",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "description": "05 - Listar pacientes"
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Documento duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "06e891fe-1ba8-4183-a826-fd881f8200a0",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo DOCUMENT_NUMBER_TAKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"DOCUMENT_NUMBER_TAKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ada {{runId}}\",\n  \"lastName\": \"Lovelace\",\n  \"documentNumber\": \"{{docNumber}}\",\n  \"birthDate\": \"1985-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "description": "06 - Documento duplicado (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Body invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "fbff40b3-1c43-4e5a-a476-a05cda392253",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "description": "07 - Body invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Campo desconocido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "8f272fee-2daf-4d64-804e-31ae37145886",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Ada {{runId}}\",\n  \"lastName\": \"Lovelace\",\n  \"documentNumber\": \"{{docNumber}}\",\n  \"birthDate\": \"1985-12-10\",\n  \"unexpectedField\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ]
+            },
+            "description": "08 - Campo desconocido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Paciente inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "f6308f4a-00ab-42bd-8d19-5929d07f7f98",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "2147483647"
+              ]
+            },
+            "description": "09 - Paciente inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "10 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "aea846e9-6464-4290-8b99-67cf15e622b9",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "abc"
+              ]
+            },
+            "description": "10 - ID invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "11 - PATCH vacio (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "b6b77c89-95df-4291-a5f0-6a858f3fbd52",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "11 - PATCH vacio (400)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Doctors",
+      "item": [
+        {
+          "name": "01 - Crear medico (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "eeafc195-d87d-467d-8a2c-df5507f70e70",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"firstName\"); pm.expect(data).to.have.property(\"lastName\"); pm.expect(data).to.have.property(\"licenseNumber\"); pm.expect(data).to.have.property(\"specialty\");});",
+                  "pm.collectionVariables.set(\"doctorId\", data.id);",
+                  "pm.test(\"Especialidad anidada\",()=>pm.expect(pm.response.json().data.specialty).to.have.property(\"id\"));",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Gregory\",\n  \"lastName\": \"House\",\n  \"licenseNumber\": \"{{doctorLicense}}\",\n  \"specialtyId\": {{specialtyId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
+            "description": "01 - Crear medico (201)"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Obtener medico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "cff66f53-2965-4ba1-950d-31fbebeab14a",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"specialty\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            },
+            "description": "02 - Obtener medico"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Actualizar medico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "92683eaf-f207-4f54-bbfb-5436b1c7fe76",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"lastName\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"House-Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            },
+            "description": "03 - Actualizar medico"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Buscar por apellido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "f8f3d3ca-9de5-4c1f-9c43-74f8cc9eb6f5",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/search?keywords=House",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keywords",
+                  "value": "House"
+                }
+              ]
+            },
+            "description": "04 - Buscar por apellido"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Listar medicos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "aaf8efc2-e677-4522-910f-21c4e0059a27",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
+            "description": "05 - Listar medicos"
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Matricula duplicada (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "0c6bb8cb-9117-4360-a188-798d4fe5beb6",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo LICENSE_NUMBER_TAKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"LICENSE_NUMBER_TAKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Gregory\",\n  \"lastName\": \"House\",\n  \"licenseNumber\": \"{{doctorLicense}}\",\n  \"specialtyId\": {{specialtyId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
+            "description": "06 - Matricula duplicada (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Especialidad inexistente (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo INVALID_REFERENCE\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFERENCE\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Gregory\",\n  \"lastName\": \"House\",\n  \"licenseNumber\": \"ERR-{{runId}}\",\n  \"specialtyId\": 2147483647\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
+            "description": "07 - Especialidad inexistente (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Body invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "6ba87ab3-9b85-4895-bed3-cf2a256f779c",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"G\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ]
+            },
+            "description": "08 - Body invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Medico inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "258a895b-30b4-4ae5-a35a-b7128649e862",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "2147483647"
+              ]
+            },
+            "description": "09 - Medico inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "10 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "4c24a294-69f5-473f-becb-2d8aee2e9edb",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "abc"
+              ]
+            },
+            "description": "10 - ID invalido (400)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Nurses",
+      "item": [
+        {
+          "name": "01 - Crear enfermero (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "e840d799-b552-4c05-8672-eea2b8abef52",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"firstName\"); pm.expect(data).to.have.property(\"lastName\"); pm.expect(data).to.have.property(\"licenseNumber\");});",
+                  "pm.collectionVariables.set(\"nurseId\", data.id);",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Florence\",\n  \"lastName\": \"Nightingale\",\n  \"licenseNumber\": \"{{nurseLicense}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses"
+              ]
+            },
+            "description": "01 - Crear enfermero (201)"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Obtener enfermero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "4b2838f8-4f4b-43f9-bc22-fd8d3cac00c3",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"licenseNumber\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/{{nurseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "{{nurseId}}"
+              ]
+            },
+            "description": "02 - Obtener enfermero"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Actualizar enfermero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "1cc1d7b2-7316-45cd-8cad-cf52aadba879",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"lastName\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastName\": \"Nightingale-Test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/{{nurseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "{{nurseId}}"
+              ]
+            },
+            "description": "03 - Actualizar enfermero"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Buscar enfermero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "707329a6-b12f-412d-81b2-459a62c48ec9",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/search?keywords=Nightingale",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keywords",
+                  "value": "Nightingale"
+                }
+              ]
+            },
+            "description": "04 - Buscar enfermero"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Listar enfermeros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "df42a4e5-055c-4820-ad2d-a36e79d1ae31",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses"
+              ]
+            },
+            "description": "05 - Listar enfermeros"
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Matricula duplicada (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "b4a98b74-2cb2-4250-ba0d-568316ec06a2",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo LICENSE_NUMBER_TAKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"LICENSE_NUMBER_TAKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Florence\",\n  \"lastName\": \"Nightingale\",\n  \"licenseNumber\": \"{{nurseLicense}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses"
+              ]
+            },
+            "description": "06 - Matricula duplicada (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Body invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "70bdd6ad-2dcd-4b47-8fab-d9beccb55b82",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"F\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses"
+              ]
+            },
+            "description": "07 - Body invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Enfermero inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "2b37b7cd-8d17-4ffe-861c-22c1c63c5344",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "2147483647"
+              ]
+            },
+            "description": "08 - Enfermero inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "09 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "dc5da886-47a5-4a32-a11f-a9a0b901cc57",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "abc"
+              ]
+            },
+            "description": "09 - ID invalido (400)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "item": [
+        {
+          "name": "Preparación",
+          "item": [
+            {
+              "name": "01 - Crear turno (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "",
+                      "(() => {",
+                      "    pm.test(\"HTTP 201\", () => {",
+                      "        pm.response.to.have.status(201);",
+                      "    });",
+                      "",
+                      "    pm.test(\"Respuesta JSON valida\", () => {",
+                      "        pm.expect(pm.response.json()).to.have.property(\"data\");",
+                      "    });",
+                      "",
+                      "    const data = pm.response.json().data;",
+                      "",
+                      "    pm.expect(data).to.be.an(\"object\");",
+                      "",
+                      "    pm.test(\"Campos esperados\", () => {",
+                      "        pm.expect(data).to.have.property(\"id\");",
+                      "        pm.expect(data).to.have.property(\"scheduledAt\");",
+                      "        pm.expect(data).to.have.property(\"status\");",
+                      "        pm.expect(data).to.have.property(\"patient\");",
+                      "        pm.expect(data).to.have.property(\"doctor\");",
+                      "    });",
+                      "",
+                      "    pm.collectionVariables.set(\"appointmentId\", data.id);",
+                      "",
+                      "    pm.test(\"Asociaciones\", () => {",
+                      "        pm.expect(data.patient.id).to.eql(",
+                      "            Number(pm.collectionVariables.get(\"patientId\"))",
+                      "        );",
+                      "",
+                      "        pm.expect(data.doctor.id).to.eql(",
+                      "            Number(pm.collectionVariables.get(\"doctorId\"))",
+                      "        );",
+                      "    });",
+                      "})();"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"scheduledAt\": \"{{appointmentAt}}\",\n  \"durationMinutes\": 30,\n  \"reason\": \"Control general\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments"
+                  ]
+                },
+                "description": "01 - Crear turno (201)"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Seguridad BOLA y roles",
+          "item": [
+            {
+              "name": "Identificar medico demo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "const d=pm.response.json().data.find(x=>x.licenseNumber===pm.environment.get(\"seedDoctorLicense\")); pm.test(\"Medico seed vinculado disponible\",()=>pm.expect(d).to.be.an(\"object\")); if(d) pm.collectionVariables.set(\"seedDoctorId\",d.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/doctors/search?keywords=Juan&limit=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "doctors",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "keywords",
+                      "value": "Juan"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "100"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Crear paciente para medico demo",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "exec": [
+                      "pm.collectionVariables.set(\"ownDocNumber\",String(10000000+Math.floor(Math.random()*89999999)));",
+                      "pm.collectionVariables.set(\"ownAppointmentAt\",new Date(Date.now()+86400000+Math.floor(Math.random()*864000000)).toISOString());"
+                    ],
+                    "type": "text/javascript"
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                      "if(pm.response.code===201) pm.collectionVariables.set(\"ownPatientId\",pm.response.json().data.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"firstName\": \"Bola {{runId}}\", \"lastName\": \"Propio\", \"documentNumber\": \"{{ownDocNumber}}\", \"birthDate\": \"1990-05-15\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/patients",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "patients"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Crear turno del medico demo",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                      "if(pm.response.code===201) pm.collectionVariables.set(\"ownAppointmentId\",pm.response.json().data.id);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"patientId\":{{ownPatientId}},\"doctorId\":{{seedDoctorId}},\"scheduledAt\":\"{{ownAppointmentAt}}\",\"durationMinutes\":30,\"reason\":\"Postman BOLA\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cerrar sesion ADMIN antes de cambiar rol",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                      "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                      "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                      "pm.environment.unset(\"accessToken\");"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Login doctor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                      "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"email\": \"{{doctorEmail}}\", \"password\": \"{{doctorPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Perfil DOCTOR",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Rol y perfil sin credenciales\",()=>{const d=pm.response.json().data;pm.expect(d.role).to.eql(\"DOCTOR\");pm.expect(d.isActive).to.eql(true);pm.expect(d).not.to.have.property(\"passwordHash\");});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR consulta turno propio",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Turno propio\",()=>pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get(\"ownAppointmentId\"))));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{ownAppointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{ownAppointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR no consulta turno ajeno",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Codigo APPOINTMENT_NOT_FOUND\", () => pm.expect(pm.response.json().error?.code).to.eql(\"APPOINTMENT_NOT_FOUND\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "exec": [
+                      "const id = pm.collectionVariables.get(\"appointmentId\");",
+                      "if (!/^[1-9]\\d*$/.test(String(id))) { throw new Error(\"Falta appointmentId: ejecutar primero 01 - Crear turno (201)\"); }"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{appointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR consulta paciente propio",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/patients/{{ownPatientId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "patients",
+                    "{{ownPatientId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR no consulta paciente ajeno",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                      "pm.test(\"Codigo PATIENT_NOT_FOUND\", () => pm.expect(pm.response.json().error.code).to.eql(\"PATIENT_NOT_FOUND\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "patients",
+                    "{{patientId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR no filtra otro medico",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Codigo FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/search?doctorId={{doctorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "doctorId",
+                      "value": "{{doctorId}}"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR lista solo turnos propios",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Alcance\",()=>{const j=pm.response.json();pm.expect(j.data.every(x=>x.doctor.id===Number(pm.collectionVariables.get(\"seedDoctorId\")))).to.eql(true);pm.expect(j.data.some(x=>x.id===Number(pm.collectionVariables.get(\"appointmentId\")))).to.eql(false);});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments?limit=100",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "100"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR busca pacientes propios",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Total autorizado\",()=>{const j=pm.response.json();pm.expect(j.pagination.total).to.eql(1);pm.expect(j.data[0].id).to.eql(Number(pm.collectionVariables.get(\"ownPatientId\")));});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/patients/search?keywords=Bola%20{{runId}}&limit=1",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "patients",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "keywords",
+                      "value": "Bola%20{{runId}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "DOCTOR no modifica turno",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Codigo FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"durationMinutes\": 45}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{ownAppointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{ownAppointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cerrar sesion DOCTOR",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                      "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                      "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                      "pm.environment.unset(\"accessToken\");"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Login receptionist",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                      "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"email\": \"{{receptionistEmail}}\", \"password\": \"{{receptionistPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Perfil RECEPTIONIST",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Rol y perfil sin credenciales\",()=>{const d=pm.response.json().data;pm.expect(d.role).to.eql(\"RECEPTIONIST\");pm.expect(d.isActive).to.eql(true);pm.expect(d).not.to.have.property(\"passwordHash\");});"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "RECEPTIONIST no lista usuarios",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Codigo FORBIDDEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"FORBIDDEN\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/users",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "users"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "RECEPTIONIST consulta turno ajeno al medico",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Consulta el turno correcto\", () => { const id = Number(pm.collectionVariables.get(\"appointmentId\")); pm.expect(id).to.be.a(\"number\").and.above(0); pm.expect(pm.response.json().data?.id).to.eql(id); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "exec": [
+                      "const id = pm.collectionVariables.get(\"appointmentId\");",
+                      "if (!/^[1-9]\\d*$/.test(String(id))) { throw new Error(\"Falta appointmentId: ejecutar primero 01 - Crear turno (201)\"); }"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{appointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "RECEPTIONIST no elimina turno",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Codigo FORBIDDEN\", () => pm.expect(pm.response.json().error?.code).to.eql(\"FORBIDDEN\"));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "exec": [
+                      "const id = pm.collectionVariables.get(\"appointmentId\");",
+                      "if (!/^[1-9]\\d*$/.test(String(id))) { throw new Error(\"Falta appointmentId: ejecutar primero 01 - Crear turno (201)\"); }"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{appointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Cerrar sesion RECEPTIONIST",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                      "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                      "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                      "pm.environment.unset(\"accessToken\");"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "logout"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Login admin",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                      "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);",
+                      "if(pm.response.code===200) pm.collectionVariables.set(\"adminToken\",pm.response.json().accessToken);"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Limpiar turno BOLA",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/appointments/{{ownAppointmentId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "appointments",
+                    "{{ownAppointmentId}}"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Limpiar paciente BOLA",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/patients/{{ownPatientId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "patients",
+                    "{{ownPatientId}}"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "02 - Obtener turno",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "b768d403-209c-4e63-a04f-34c35ebede97",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"patient\"); pm.expect(data).to.have.property(\"doctor\"); pm.expect(data).to.have.property(\"status\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "02 - Obtener turno"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Actualizar duracion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "1b4cab62-e07f-4b55-82ff-2110796be485",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Duracion actualizada\",()=>pm.expect(pm.response.json().data.durationMinutes).to.eql(45));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durationMinutes\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "03 - Actualizar duracion"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Listar turnos ordenados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "c853954a-fdf2-4d17-8550-8802897220b3",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Orden cronologico\",()=>{pm.expect(arr).to.be.an(\"array\");for(let i=1;i<arr.length;i++)pm.expect(new Date(arr[i-1].scheduledAt).getTime()).to.be.at.most(new Date(arr[i].scheduledAt).getTime());});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
+            },
+            "description": "04 - Listar turnos ordenados"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Filtro por medico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "87f6e329-4805-498e-92ba-55096e668bb6",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Encuentra turno de prueba\",()=>{pm.expect(arr).to.be.an(\"array\");pm.expect(arr.some(x=>x.id===Number(pm.collectionVariables.get(\"appointmentId\")))).to.eql(true);});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?doctorId={{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "doctorId",
+                  "value": "{{doctorId}}"
+                }
+              ]
+            },
+            "description": "05 - Filtro por medico"
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Filtro por fecha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "14df6e2c-fcae-4b89-b67c-4d84d3491601",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Resultados pertenecen a la fecha UTC\",()=>{pm.expect(arr).to.be.an(\"array\");pm.expect(arr.length).to.be.above(0); for(const x of arr) pm.expect(x.scheduledAt.slice(0,10)).to.eql(pm.collectionVariables.get(\"appointmentDate\"));});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?date={{appointmentDate}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{appointmentDate}}"
+                }
+              ]
+            },
+            "description": "06 - Filtro por fecha"
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Filtro por documento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "2bd2bdd7-45ef-418f-bee3-aee352edc994",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Encuentra turno de prueba\",()=>{pm.expect(arr).to.be.an(\"array\");pm.expect(arr.some(x=>x.id===Number(pm.collectionVariables.get(\"appointmentId\")))).to.eql(true);});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?documentNumber={{docNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "documentNumber",
+                  "value": "{{docNumber}}"
+                }
+              ]
+            },
+            "description": "07 - Filtro por documento"
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Filtro por nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "76f05b20-abf2-4c83-926f-86b8d40e3b87",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Encuentra turno de prueba\",()=>{pm.expect(arr).to.be.an(\"array\");pm.expect(arr.some(x=>x.id===Number(pm.collectionVariables.get(\"appointmentId\")))).to.eql(true);});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?patientName=Ada {{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "patientName",
+                  "value": "Ada {{runId}}"
+                }
+              ]
+            },
+            "description": "08 - Filtro por nombre"
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Filtros combinados (AND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "291d3b0a-61f9-46e3-a008-65e4c350ccfb",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const arr=pm.response.json().data;",
+                  "pm.test(\"Encuentra turno de prueba\",()=>{pm.expect(arr).to.be.an(\"array\");pm.expect(arr.some(x=>x.id===Number(pm.collectionVariables.get(\"appointmentId\")))).to.eql(true);});",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?doctorId={{doctorId}}&date={{appointmentDate}}&documentNumber={{docNumber}}&patientName=Ada {{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "doctorId",
+                  "value": "{{doctorId}}"
+                },
+                {
+                  "key": "date",
+                  "value": "{{appointmentDate}}"
+                },
+                {
+                  "key": "documentNumber",
+                  "value": "{{docNumber}}"
+                },
+                {
+                  "key": "patientName",
+                  "value": "Ada {{runId}}"
+                }
+              ]
+            },
+            "description": "09 - Filtros combinados (AND)"
+          },
+          "response": []
+        },
+        {
+          "name": "10 - Doctor ocupado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "6f59b82b-66d2-4883-9bd0-b17f5fec6ecd",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo DOCTOR_SLOT_TAKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"DOCTOR_SLOT_TAKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"scheduledAt\": \"{{appointmentAt}}\",\n  \"durationMinutes\": 30,\n  \"reason\": \"Control general\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
+            },
+            "description": "10 - Doctor ocupado (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "11 - Paciente inexistente (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "39346269-3842-4127-a984-916cc4201ea4",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo INVALID_REFERENCE\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFERENCE\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": 2147483647,\n  \"doctorId\": {{doctorId}},\n  \"scheduledAt\": \"{{otherAppointmentAt}}\",\n  \"durationMinutes\": 30,\n  \"reason\": \"Control general\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
+            },
+            "description": "11 - Paciente inexistente (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "12 - Doctor inexistente (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "b0d04321-ad93-4ef1-9a72-a7b8134b8c06",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo INVALID_REFERENCE\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFERENCE\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": 2147483647,\n  \"scheduledAt\": \"{{otherAppointmentAt}}\",\n  \"durationMinutes\": 30,\n  \"reason\": \"Control general\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ]
+            },
+            "description": "12 - Doctor inexistente (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "13 - DoctorId invalido en search (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "e622f462-6792-465e-908d-4bb7a3b19e5d",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/search?doctorId=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "doctorId",
+                  "value": "abc"
+                }
+              ]
+            },
+            "description": "13 - DoctorId invalido en search (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "14 - Status invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "0680d216-6f5d-41a3-856d-0629fd5f4aa0",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"INVALID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "14 - Status invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "15 - cancelledAt no se acepta (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "5351b2dd-96e6-489e-a3e8-9bfa66f404cb",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancelledAt\": \"{{appointmentAt}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "15 - cancelledAt no se acepta (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "16 - Paciente con turnos no se elimina (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "302e26ec-79e9-4598-9454-5c6afdee8a9d",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Conflicto referencial\",()=>pm.expect(pm.response.json().error.code).to.be.a(\"string\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "16 - Paciente con turnos no se elimina (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "17 - Medico con turnos no se elimina (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "2bc42408-8131-4c91-861b-5eb074018040",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Conflicto referencial\",()=>pm.expect(pm.response.json().error.code).to.be.a(\"string\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            },
+            "description": "17 - Medico con turnos no se elimina (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "18 - Cancelar turno (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "a5dc4f94-8080-476a-98e7-b33a560fcf16",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Cancelado con fecha\",()=>{const d=pm.response.json().data;pm.expect(d.status).to.eql(\"CANCELLED\");pm.expect(d.cancelledAt).to.be.a(\"string\").and.not.empty;});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "18 - Cancelar turno (200)"
+          },
+          "response": []
+        },
+        {
+          "name": "19 - Turno cancelado sigue existiendo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "5d7390ce-cdf4-43f8-a8e5-a4369022db15",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Persistio cancelacion\",()=>{const d=pm.response.json().data;pm.expect(d.status).to.eql(\"CANCELLED\");pm.expect(d.cancelledAt).to.be.a(\"string\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "19 - Turno cancelado sigue existiendo"
+          },
+          "response": []
+        },
+        {
+          "name": "20 - Doble cancelacion (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "2154c499-d570-4d90-a5d0-04071deb4790",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo APPOINTMENT_ALREADY_CANCELLED\", () => pm.expect(pm.response.json().error.code).to.eql(\"APPOINTMENT_ALREADY_CANCELLED\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "20 - Doble cancelacion (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "21 - Turno inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "d152e32b-1a80-430c-8062-6a39d8beca85",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "2147483647"
+              ]
+            },
+            "description": "21 - Turno inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "22 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "26875fe5-2666-436a-901a-dbd692fe2738",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "abc"
+              ]
+            },
+            "description": "22 - ID invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "23 - Eliminar turno (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "893f203c-7352-4f5d-bbf8-fe190e0765e0",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "23 - Eliminar turno (204)"
+          },
+          "response": []
+        },
+        {
+          "name": "24 - Turno eliminado (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "c3be982a-3a9a-40d8-bd16-54e8dda94bf5",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments/{{appointmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments",
+                "{{appointmentId}}"
+              ]
+            },
+            "description": "24 - Turno eliminado (404)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "01 - Crear usuario (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "dc776d8f-0652-4e80-9de5-e62183ce71ee",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"name\"); pm.expect(data).to.have.property(\"email\"); pm.expect(data).to.have.property(\"role\");});",
+                  "pm.collectionVariables.set(\"userId\", data.id);",
+                  "pm.test(\"Sin password\",()=>pm.expect(pm.response.json().data).not.to.have.property(\"password\"));",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman {{runId}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "01 - Crear usuario (201)"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Obtener usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "43373f72-cf26-40fc-af66-6b82a0b9cfc6",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"name\"); pm.expect(data).to.have.property(\"email\"); pm.expect(data).to.have.property(\"role\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "02 - Obtener usuario"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Actualizar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "c6da0da4-27e1-4b58-856e-15ee70c9aebf",
+                "exec": [
+                  "(() => {",
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "const data = pm.response.json().data;",
+                  "pm.expect(data).to.be.an(\"object\");",
+                  "pm.test(\"Campos esperados\", () => {pm.expect(data).to.have.property(\"id\"); pm.expect(data).to.have.property(\"name\");});",
+                  "})();"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Actualizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "03 - Actualizar usuario"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Buscar usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "3b84a7b1-9d8c-4817-b8da-1c78197f15f4",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/search?keywords=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keywords",
+                  "value": "Postman"
+                }
+              ]
+            },
+            "description": "04 - Buscar usuario"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Listar usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "ba106b1c-4006-4013-a0fe-b3f5cee48eb5",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respuesta JSON valida\", () => {const json=pm.response.json(); pm.expect(json).to.have.property(\"data\");});",
+                  "pm.test(\"Coleccion\",()=>pm.expect(pm.response.json().data).to.be.an(\"array\"));",
+                  "pm.test(\"Paginacion valida\",()=>{const j=pm.response.json();pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(20);pm.expect(j.data.length).to.be.at.most(20);pm.expect(j.pagination.totalPages).to.eql(Math.ceil(j.pagination.total/20));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "05 - Listar usuarios"
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Email duplicado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "59636443-2bec-43f4-8b21-5799f999149d",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo EMAIL_TAKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"EMAIL_TAKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman {{runId}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "06 - Email duplicado (409)"
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Role no permitido en POST (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "c4bef07b-f7d7-429f-b597-12284cb1f37e",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman {{runId}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "07 - Role no permitido en POST (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Body invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "a9a10938-8f22-400f-9e79-5dbbaa482c91",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no-es-email\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "08 - Body invalido (400)"
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Usuario inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "7905e838-db58-4ea2-93e5-6d7938cf4922",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/2147483647",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "2147483647"
+              ]
+            },
+            "description": "09 - Usuario inexistente (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "10 - ID invalido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "06fdee6f-aa05-498e-87d5-c5f76978ab37",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "abc"
+              ]
+            },
+            "description": "10 - ID invalido (400)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Seguridad BOPLA y paginacion",
+      "item": [
+        {
+          "name": "No modificar role en PATCH",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"ADMIN\", \"name\": \"No debe cambiar\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "No modificar isActive",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"isActive\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "No modificar passwordHash",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"passwordHash\": \"fake\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "No vincular userId por PATCH",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"userId\":{{userId}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Asignar rol por endpoint especifico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rol asignado\",()=>pm.expect(pm.response.json().data.role).to.eql(\"DOCTOR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"DOCTOR\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Restaurar rol de usuario de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rol restaurado\",()=>pm.expect(pm.response.json().data.role).to.eql(\"RECEPTIONIST\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"RECEPTIONIST\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}",
+                "role"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "No exponer credenciales",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"DTO publico\",()=>{const d=pm.response.json().data;pm.expect(Object.keys(d).sort()).to.eql([\"email\",\"id\",\"isActive\",\"name\",\"role\"]);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar patients",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar doctors",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar nurses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar specialties",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/specialties?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "specialties"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar appointments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/appointments?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appointments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Paginar users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Limite y total\",()=>{const j=pm.response.json();pm.expect(j.data.length).to.be.at.most(1);pm.expect(j.pagination.page).to.eql(1);pm.expect(j.pagination.limit).to.eql(1);pm.expect(j.pagination.totalPages).to.eql(j.pagination.total);});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users?page=1&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Limite excesivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?limit=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pagina invalida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Codigo VALIDATION_ERROR\", () => pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients?page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Busqueda paginada de usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Total filtrado\",()=>{const j=pm.response.json();pm.expect(j.pagination.total).to.eql(1);pm.expect(j.data[0].id).to.eql(Number(pm.collectionVariables.get(\"userId\")));});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/search?keywords={{testEmail}}&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "keywords",
+                  "value": "{{testEmail}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth - refresh y logout",
+      "item": [
+        {
+          "name": "Cerrar sesion ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                  "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                  "pm.environment.unset(\"accessToken\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "01 - Login con usuario de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                  "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);",
+                  "if(pm.response.code===200) pm.collectionVariables.set(\"oldRefresh\",pm.response.headers.get(\"Set-Cookie\").split(\";\")[0]);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "01 - Login con usuario de prueba"
+          },
+          "response": []
+        },
+        {
+          "name": "Perfil RECEPTIONIST",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rol y perfil sin credenciales\",()=>{const d=pm.response.json().data;pm.expect(d.role).to.eql(\"RECEPTIONIST\");pm.expect(d.isActive).to.eql(true);pm.expect(d).not.to.have.property(\"passwordHash\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Renovar con cookie vigente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                  "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);",
+                  "pm.test(\"Cookie rotada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\").split(\";\")[0]).not.to.eql(pm.collectionVariables.get(\"oldRefresh\")));",
+                  "if(pm.response.code===200) pm.collectionVariables.set(\"rotatedRefresh\",pm.response.headers.get(\"Set-Cookie\").split(\";\")[0]);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reutilizar cookie revocada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Codigo INVALID_REFRESH_TOKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFRESH_TOKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{oldRefresh}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cookie nueva revocada por reutilizacion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Codigo INVALID_REFRESH_TOKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFRESH_TOKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "{{rotatedRefresh}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login de prueba despues de revocacion",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                  "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{testEmail}}\", \"password\": \"{{testPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout usuario de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                  "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                  "pm.environment.unset(\"accessToken\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh despues de logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Codigo INVALID_REFRESH_TOKEN\", () => pm.expect(pm.response.json().error.code).to.eql(\"INVALID_REFRESH_TOKEN\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JWT y cookie HttpOnly\", () => { const j=pm.response.json(); pm.expect(j.accessToken).to.be.a(\"string\").and.not.empty; pm.expect(j.tokenType).to.eql(\"Bearer\"); pm.expect(j.expiresIn).to.be.above(0); pm.expect(j).not.to.have.property(\"refreshToken\"); pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"HttpOnly\"); });",
+                  "if(pm.response.code===200) pm.environment.set(\"accessToken\",pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Limpieza",
+      "item": [
+        {
+          "name": "01 - Eliminar paciente (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "6d0d4876-2967-4a27-9462-a67297ae5e96",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "01 - Eliminar paciente (204)"
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Eliminar medico (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "aeed1621-98eb-4771-848c-60ae351f78ff",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "doctors",
+                "{{doctorId}}"
+              ]
+            },
+            "description": "02 - Eliminar medico (204)"
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Eliminar enfermero (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "faa57cef-502b-4f5c-b556-514416d19f73",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/nurses/{{nurseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "nurses",
+                "{{nurseId}}"
+              ]
+            },
+            "description": "03 - Eliminar enfermero (204)"
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Eliminar usuario (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "ddb1a2a6-dd18-4d3e-b1f0-e10810b9bd64",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "04 - Eliminar usuario (204)"
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Confirmar paciente eliminado (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "_lastExecutionId": "f260d3df-6b5e-43d2-b532-073f57ea0d9d",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error con code y message\", () => {const e=pm.response.json().error; pm.expect(e).to.have.property(\"code\"); pm.expect(e).to.have.property(\"message\");});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/patients/{{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "patients",
+                "{{patientId}}"
+              ]
+            },
+            "description": "05 - Confirmar paciente eliminado (404)"
+          },
+          "response": []
+        },
+        {
+          "name": "Logout final ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"Sin body\",()=>pm.expect(pm.response.text()).to.eql(\"\")); ",
+                  "pm.test(\"Cookie eliminada\",()=>pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"refreshToken=;\"));",
+                  "pm.environment.unset(\"accessToken\");",
+                  "pm.collectionVariables.unset(\"oldRefresh\"); pm.collectionVariables.unset(\"adminToken\");",
+                  "pm.collectionVariables.unset(\"rotatedRefresh\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "appointmentAt",
+      "value": ""
+    },
+    {
+      "key": "appointmentDate",
+      "value": ""
+    },
+    {
+      "key": "docNumber",
+      "value": ""
+    },
+    {
+      "key": "doctorLicense",
+      "value": ""
+    },
+    {
+      "key": "nurseLicense",
+      "value": ""
+    },
+    {
+      "key": "otherAppointmentAt",
+      "value": ""
+    },
+    {
+      "key": "ownAppointmentAt",
+      "value": ""
+    },
+    {
+      "key": "ownDocNumber",
+      "value": ""
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": ""
+    },
+    {
+      "key": "specialtyId",
+      "value": ""
+    },
+    {
+      "key": "patientId",
+      "value": ""
+    },
+    {
+      "key": "doctorId",
+      "value": ""
+    },
+    {
+      "key": "nurseId",
+      "value": ""
+    },
+    {
+      "key": "seedDoctorId",
+      "value": ""
+    },
+    {
+      "key": "ownPatientId",
+      "value": ""
+    },
+    {
+      "key": "ownAppointmentId",
+      "value": ""
+    },
+    {
+      "key": "appointmentId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "auth_secret_0i88",
+      "secret": true
+    }
+  ]
+}

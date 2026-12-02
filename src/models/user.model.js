@@ -29,18 +29,28 @@ User.init(
         isEmail: { msg: "Email must be a valid email address" },
       },
     },
-    password: {
+    passwordHash: {
       type: DataTypes.STRING(255),
       allowNull: false,
+      field: "password_hash",
     },
     role: {
-      type: "user_role",
+      type: "hospital_user_role",
       allowNull: false,
-      defaultValue: "ROLE_USER",
+      defaultValue: "RECEPTIONIST",
       validate: {
-        isIn: { args: [["ROLE_USER", "ROLE_ADMIN"]], msg: "Invalid role" },
+        isIn: {
+          args: [["ADMIN", "DOCTOR", "RECEPTIONIST"]],
+          msg: "Invalid role",
+        },
       },
-    }
+    },
+    isActive: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+      field: "is_active",
+    },
   },
   {
     sequelize,

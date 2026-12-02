@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -10,6 +9,11 @@ import {
   deleteDoctor,
 } from "../controllers/doctor.controller.js";
 
+import {
+  authenticate,
+  authorize,
+} from "../middlewares/auth.middleware.js";
+
 import { validateBody } from "../middlewares/validate-body.middleware.js";
 import { validateId } from "../middlewares/validate-id.middleware.js";
 
@@ -20,37 +24,64 @@ import {
 
 export const doctorRouter = Router();
 
-// Buscar médicos
-doctorRouter.get("/search", searchDoctors);
+// ==========================================
+// AUTENTICACION
+// ==========================================
 
-// Listar todos los médicos
-doctorRouter.get("/", listDoctors);
+// Todas las rutas requieren un JWT valido.
+doctorRouter.use(authenticate);
 
-// Obtener un médico por ID
+// ==========================================
+// CONSULTAS
+// ==========================================
+
+// Buscar medicos: todos los roles.
+doctorRouter.get(
+  "/search",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  searchDoctors,
+);
+
+// Listar medicos: todos los roles.
+doctorRouter.get(
+  "/",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  listDoctors,
+);
+
+// Obtener medico por ID: todos los roles.
 doctorRouter.get(
   "/:id",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
   validateId("Doctor"),
   getDoctorById,
 );
 
-// Crear un médico
+// ==========================================
+// ADMINISTRACION
+// ==========================================
+
+// Crear medico: solamente ADMIN.
 doctorRouter.post(
   "/",
+  authorize("ADMIN"),
   validateBody(createDoctorDto),
   createDoctor,
 );
 
-// Actualizar un médico
+// Actualizar medico: solamente ADMIN.
 doctorRouter.patch(
   "/:id",
+  authorize("ADMIN"),
   validateId("Doctor"),
   validateBody(updateDoctorDto),
   updateDoctor,
 );
 
-// Eliminar un médico
+// Eliminar medico: solamente ADMIN.
 doctorRouter.delete(
   "/:id",
+  authorize("ADMIN"),
   validateId("Doctor"),
   deleteDoctor,
 );

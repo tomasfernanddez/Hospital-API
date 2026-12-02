@@ -1,22 +1,23 @@
-# Hospital API - OpenAPI contract - Clase 8 + existing Clase 7 routes
-openapi: 3.2.1
+# Hospital API - OpenAPI contract - Clase 9
+openapi: 3.1.0
 info:
   title: Hospital API
   summary: Pacientes, médicos, enfermeros, turnos y especialidades
-  description: API REST educativa. Recursos de Users y Auth conservados de Clase 7. Los endpoints de CRUD y búsqueda
-    siguen el MVP de Clase 8.
-  version: 1.0.0
+  description: API REST educativa — Clase 9. Autenticación JWT, autorización por roles, alcance de médicos
+    (BOLA), paginación y renovación de sesiones mediante cookies HttpOnly.
+  version: 1.1.0
 servers:
 - url: http://localhost:3000
   description: Local
-security: []
+security:
+- bearerAuth: []
 tags:
 - name: Health
   description: Estado del servicio
 - name: Users
-  description: Usuarios de Clase 7
+  description: Administración de usuarios (ADMIN).
 - name: Auth
-  description: Inicio de sesión heredado de Clase 7
+  description: Login, perfil, renovación y cierre de sesión.
 - name: Patients
   description: Pacientes
 - name: Doctors
@@ -50,6 +51,7 @@ paths:
                     - ok
               example:
                 status: ok
+      security: []
   /api/patients:
     get:
       tags:
@@ -65,19 +67,37 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Patient'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id001
-                  id: 1
+                - id: 1
                   firstName: Ada
                   lastName: Lovelace
                   documentNumber: '30111222'
                   birthDate: '1985-12-10'
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
     post:
       tags:
       - Patients
@@ -112,11 +132,23 @@ paths:
                   data:
                     $ref: '#/components/schemas/Patient'
               example:
-                data: *id001
+                data:
+                  id: 1
+                  firstName: Ada
+                  lastName: Lovelace
+                  documentNumber: '30111222'
+                  birthDate: '1985-12-10'
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN, RECEPTIONIST.'
   /api/patients/search:
     get:
       tags:
@@ -132,6 +164,8 @@ paths:
           examples:
           - house
         description: Case-insensitive partial first/last name match
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Successful response
@@ -141,14 +175,34 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Patient'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - *id001
+                - id: 1
+                  firstName: Ada
+                  lastName: Lovelace
+                  documentNumber: '30111222'
+                  birthDate: '1985-12-10'
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.'
   /api/patients/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -170,11 +224,23 @@ paths:
                   data:
                     $ref: '#/components/schemas/Patient'
               example:
-                data: *id001
+                data:
+                  id: 1
+                  firstName: Ada
+                  lastName: Lovelace
+                  documentNumber: '30111222'
+                  birthDate: '1985-12-10'
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.
+        Los recursos ajenos devuelven 404.'
     patch:
       tags:
       - Patients
@@ -201,13 +267,25 @@ paths:
                   data:
                     $ref: '#/components/schemas/Patient'
               example:
-                data: *id001
+                data:
+                  id: 1
+                  firstName: Ada
+                  lastName: Lovelace
+                  documentNumber: '30111222'
+                  birthDate: '1985-12-10'
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN, RECEPTIONIST.'
     delete:
       tags:
       - Patients
@@ -222,6 +300,11 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN.'
   /api/doctors:
     get:
       tags:
@@ -237,21 +320,38 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Doctor'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id002
-                  id: 1
+                - id: 1
                   firstName: Gregory
                   lastName: House
                   licenseNumber: MN-88421
                   specialty:
                     id: 1
                     name: Cardiología
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
     post:
       tags:
       - Doctors
@@ -286,11 +386,25 @@ paths:
                   data:
                     $ref: '#/components/schemas/Doctor'
               example:
-                data: *id002
+                data:
+                  id: 1
+                  firstName: Gregory
+                  lastName: House
+                  licenseNumber: MN-88421
+                  specialty:
+                    id: 1
+                    name: Cardiología
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN.'
   /api/doctors/search:
     get:
       tags:
@@ -306,6 +420,8 @@ paths:
           examples:
           - house
         description: Case-insensitive partial first/last name match
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Successful response
@@ -315,14 +431,35 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Doctor'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - *id002
+                - id: 1
+                  firstName: Gregory
+                  lastName: House
+                  licenseNumber: MN-88421
+                  specialty:
+                    id: 1
+                    name: Cardiología
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
   /api/doctors/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -344,11 +481,23 @@ paths:
                   data:
                     $ref: '#/components/schemas/Doctor'
               example:
-                data: *id002
+                data:
+                  id: 1
+                  firstName: Gregory
+                  lastName: House
+                  licenseNumber: MN-88421
+                  specialty:
+                    id: 1
+                    name: Cardiología
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
     patch:
       tags:
       - Doctors
@@ -375,13 +524,27 @@ paths:
                   data:
                     $ref: '#/components/schemas/Doctor'
               example:
-                data: *id002
+                data:
+                  id: 1
+                  firstName: Gregory
+                  lastName: House
+                  licenseNumber: MN-88421
+                  specialty:
+                    id: 1
+                    name: Cardiología
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN.'
     delete:
       tags:
       - Doctors
@@ -396,6 +559,11 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN.'
   /api/nurses:
     get:
       tags:
@@ -411,18 +579,35 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Nurse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id003
-                  id: 1
+                - id: 1
                   firstName: Florence
                   lastName: Nightingale
                   licenseNumber: EN-10234
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
     post:
       tags:
       - Nurses
@@ -456,11 +641,22 @@ paths:
                   data:
                     $ref: '#/components/schemas/Nurse'
               example:
-                data: *id003
+                data:
+                  id: 1
+                  firstName: Florence
+                  lastName: Nightingale
+                  licenseNumber: EN-10234
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN.'
   /api/nurses/search:
     get:
       tags:
@@ -476,6 +672,8 @@ paths:
           examples:
           - house
         description: Case-insensitive partial first/last name match
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Successful response
@@ -485,14 +683,32 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Nurse'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - *id003
+                - id: 1
+                  firstName: Florence
+                  lastName: Nightingale
+                  licenseNumber: EN-10234
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
   /api/nurses/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -514,11 +730,20 @@ paths:
                   data:
                     $ref: '#/components/schemas/Nurse'
               example:
-                data: *id003
+                data:
+                  id: 1
+                  firstName: Florence
+                  lastName: Nightingale
+                  licenseNumber: EN-10234
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
     patch:
       tags:
       - Nurses
@@ -545,13 +770,24 @@ paths:
                   data:
                     $ref: '#/components/schemas/Nurse'
               example:
-                data: *id003
+                data:
+                  id: 1
+                  firstName: Florence
+                  lastName: Nightingale
+                  licenseNumber: EN-10234
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN.'
     delete:
       tags:
       - Nurses
@@ -564,6 +800,11 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN.'
   /api/appointments:
     get:
       tags:
@@ -579,15 +820,17 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Appointment'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id004
-                  id: 1
+                - id: 1
                   scheduledAt: '2026-12-10T17:30:00.000Z'
                   durationMinutes: 30
                   reason: Control general
@@ -601,6 +844,22 @@ paths:
                     id: 1
                     firstName: Gregory
                     lastName: House
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
     post:
       tags:
       - Appointments
@@ -636,11 +895,32 @@ paths:
                   data:
                     $ref: '#/components/schemas/Appointment'
               example:
-                data: *id004
+                data:
+                  id: 1
+                  scheduledAt: '2026-12-10T17:30:00.000Z'
+                  durationMinutes: 30
+                  reason: Control general
+                  status: SCHEDULED
+                  cancelledAt: null
+                  patient:
+                    id: 1
+                    firstName: Ada
+                    lastName: Lovelace
+                  doctor:
+                    id: 1
+                    firstName: Gregory
+                    lastName: House
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN, RECEPTIONIST.'
   /api/appointments/search:
     get:
       tags:
@@ -682,6 +962,8 @@ paths:
           examples:
           - Ada
         description: Case-insensitive partial match on patient first or last name
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Successful response
@@ -691,16 +973,44 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/Appointment'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - *id004
+                - id: 1
+                  scheduledAt: '2026-12-10T17:30:00.000Z'
+                  durationMinutes: 30
+                  reason: Control general
+                  status: SCHEDULED
+                  cancelledAt: null
+                  patient:
+                    id: 1
+                    firstName: Ada
+                    lastName: Lovelace
+                  doctor:
+                    id: 1
+                    firstName: Gregory
+                    lastName: House
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.
+        Filtrar por otro doctorId devuelve 403.'
   /api/appointments/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -722,11 +1032,32 @@ paths:
                   data:
                     $ref: '#/components/schemas/Appointment'
               example:
-                data: *id004
+                data:
+                  id: 1
+                  scheduledAt: '2026-12-10T17:30:00.000Z'
+                  durationMinutes: 30
+                  reason: Control general
+                  status: SCHEDULED
+                  cancelledAt: null
+                  patient:
+                    id: 1
+                    firstName: Ada
+                    lastName: Lovelace
+                  doctor:
+                    id: 1
+                    firstName: Gregory
+                    lastName: House
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST. DOCTOR solo accede a sus turnos o pacientes
+        vinculados mediante sus turnos, incluso históricos o cancelados. Médico sin vinculación: 403 DOCTOR_NOT_LINKED.
+        Los recursos ajenos devuelven 404.'
     patch:
       tags:
       - Appointments
@@ -753,13 +1084,34 @@ paths:
                   data:
                     $ref: '#/components/schemas/Appointment'
               example:
-                data: *id004
+                data:
+                  id: 1
+                  scheduledAt: '2026-12-10T17:30:00.000Z'
+                  durationMinutes: 30
+                  reason: Control general
+                  status: SCHEDULED
+                  cancelledAt: null
+                  patient:
+                    id: 1
+                    firstName: Ada
+                    lastName: Lovelace
+                  doctor:
+                    id: 1
+                    firstName: Gregory
+                    lastName: House
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN, RECEPTIONIST.'
     delete:
       tags:
       - Appointments
@@ -772,6 +1124,11 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN.'
   /api/specialties:
     get:
       tags:
@@ -787,16 +1144,33 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/SpecialtyRef'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id005
-                  id: 1
+                - id: 1
                   name: Cardiología
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
   /api/specialties/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -818,11 +1192,18 @@ paths:
                   data:
                     $ref: '#/components/schemas/SpecialtyRef'
               example:
-                data: *id005
+                data:
+                  id: 1
+                  name: Cardiología
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN, DOCTOR, RECEPTIONIST.'
   /api/users:
     get:
       tags:
@@ -838,18 +1219,36 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/User'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - &id006
-                  id: 1
-                  name: Tomás Fernández
-                  email: tomas@gmail.com
-                  role: ROLE_USER
+                - id: 1
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: RECEPTIONIST
+                  isActive: true
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
     post:
       tags:
       - Users
@@ -862,8 +1261,8 @@ paths:
             schema:
               $ref: '#/components/schemas/UserInput'
             example:
-              name: Tomás Fernández
-              email: tomas@gmail.com
+              name: Usuario Demo
+              email: usuario@example.com
               password: example-password-123
       responses:
         '201':
@@ -883,11 +1282,23 @@ paths:
                   data:
                     $ref: '#/components/schemas/User'
               example:
-                data: *id006
+                data:
+                  id: 1
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: RECEPTIONIST
+                  isActive: true
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN. La cuenta se crea activa con rol RECEPTIONIST.'
   /api/users/search:
     get:
       tags:
@@ -901,8 +1312,10 @@ paths:
         schema:
           type: string
           examples:
-          - tomas
+          - usuario
         description: Search by name or email, case-insensitive
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Successful response
@@ -912,14 +1325,33 @@ paths:
                 type: object
                 required:
                 - data
+                - pagination
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/User'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
               example:
                 data:
-                - *id006
+                - id: 1
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: RECEPTIONIST
+                  isActive: true
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 1
+                  totalPages: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+      description: 'Roles permitidos: ADMIN. Sin keywords devuelve una lista vacía.'
   /api/users/{id}:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -941,11 +1373,21 @@ paths:
                   data:
                     $ref: '#/components/schemas/User'
               example:
-                data: *id006
+                data:
+                  id: 1
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: RECEPTIONIST
+                  isActive: true
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN.'
     patch:
       tags:
       - Users
@@ -958,7 +1400,7 @@ paths:
             schema:
               $ref: '#/components/schemas/UserUpdate'
             example:
-              name: Tomás F.
+              name: Usuario Actualizado
       responses:
         '200':
           description: Successful response
@@ -972,13 +1414,25 @@ paths:
                   data:
                     $ref: '#/components/schemas/User'
               example:
-                data: *id006
+                data:
+                  id: 1
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: RECEPTIONIST
+                  isActive: true
         '400':
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN.'
     delete:
       tags:
       - Users
@@ -991,6 +1445,11 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      description: 'Roles permitidos: ADMIN. No se permite eliminar la propia cuenta.'
   /api/users/{id}/role:
     parameters:
     - $ref: '#/components/parameters/Id'
@@ -1006,7 +1465,7 @@ paths:
             schema:
               $ref: '#/components/schemas/RoleAssignment'
             example:
-              role: ROLE_ADMIN
+              role: DOCTOR
       responses:
         '200':
           description: Successful response
@@ -1020,13 +1479,23 @@ paths:
                   data:
                     $ref: '#/components/schemas/User'
               example:
-                data: *id006
+                data:
+                  id: 2
+                  name: Usuario Demo
+                  email: usuario@example.com
+                  role: DOCTOR
+                  isActive: true
         '400':
           $ref: '#/components/responses/ValidationError'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+      description: 'Roles permitidos: ADMIN. No se permite cambiar el propio rol.'
   /api/auth/login:
     post:
       tags:
@@ -1040,11 +1509,59 @@ paths:
             schema:
               $ref: '#/components/schemas/LoginInput'
             example:
-              email: tomas@gmail.com
-              password: example-password-123
+              email: admin@hospital.local
+              password: Admin123!
       responses:
         '200':
-          description: Successful response
+          description: Access Token y cookie de sesión.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Refresh Token opaco; HttpOnly; SameSite=Strict; Path=/api/auth; Expires; Secure
+                en producción HTTPS.
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                accessToken: <JWT emitido por la API>
+                tokenType: Bearer
+                expiresIn: 900
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      security: []
+      description: Valida credenciales con bcrypt. Devuelve Access Token (15 minutos por defecto) y emite Refresh
+        Token en cookie HttpOnly (7 días por defecto).
+  /api/auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Perfil autenticado
+      operationId: getAuthenticatedUser
+      description: Devuelve los datos públicos del usuario autenticado. Requiere Access Token vigente.
+      responses:
+        '200':
+          description: Perfil público
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
           content:
             application/json:
               schema:
@@ -1054,12 +1571,78 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/User'
-              example:
-                data: *id006
-        '400':
-          $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Renovar sesión
+      operationId: refresh
+      security:
+      - refreshCookie: []
+      description: No requiere Access Token. El navegador o cliente envía la cookie de login. Rota el Refresh
+        Token en una transacción; si se reutiliza uno revocado, revoca todas las sesiones renovables del usuario.
+      responses:
+        '200':
+          description: Access Token y cookie de sesión.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Refresh Token opaco; HttpOnly; SameSite=Strict; Path=/api/auth; Expires; Secure
+                en producción HTTPS.
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                accessToken: <JWT emitido por la API>
+                tokenType: Bearer
+                expiresIn: 900
+        '401':
+          $ref: '#/components/responses/InvalidRefreshToken'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Cerrar sesión
+      operationId: logout
+      security:
+      - {}
+      - refreshCookie: []
+      description: Revoca el Refresh Token recibido y elimina la cookie. Sin cookie también devuelve 204. Los
+        Access Tokens vigentes pueden seguir funcionando hasta su expiración.
+      responses:
+        '204':
+          description: Sesión cerrada; sin cuerpo.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Cookie eliminada mediante fecha de expiración pasada.
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   parameters:
     Id:
@@ -1070,6 +1653,23 @@ components:
       schema:
         type: integer
         minimum: 1
+    Page:
+      name: page
+      in: query
+      description: Página desde 1. El offset (page - 1) × limit no puede superar 100000.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      description: Cantidad máxima de registros por página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
   schemas:
     Error:
       type: object
@@ -1104,25 +1704,25 @@ components:
       - lastName
       - documentNumber
       - birthDate
-      properties: &id007
-        firstName: &id008
+      properties:
+        firstName:
           type: string
           minLength: 2
           maxLength: 120
           examples:
           - Ada
-        lastName: &id009
+        lastName:
           type: string
           minLength: 2
           maxLength: 120
           examples:
           - Lovelace
-        documentNumber: &id010
+        documentNumber:
           type: string
           pattern: ^[0-9]{7,10}$
           examples:
           - '30111222'
-        birthDate: &id011
+        birthDate:
           type: string
           format: date
           examples:
@@ -1131,10 +1731,32 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      properties: *id007
+      properties:
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Ada
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Lovelace
+        documentNumber:
+          type: string
+          pattern: ^[0-9]{7,10}$
+          examples:
+          - '30111222'
+        birthDate:
+          type: string
+          format: date
+          examples:
+          - '1985-12-10'
     Patient:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - firstName
@@ -1146,13 +1768,31 @@ components:
           type: integer
           examples:
           - 1
-        firstName: *id008
-        lastName: *id009
-        documentNumber: *id010
-        birthDate: *id011
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Ada
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Lovelace
+        documentNumber:
+          type: string
+          pattern: ^[0-9]{7,10}$
+          examples:
+          - '30111222'
+        birthDate:
+          type: string
+          format: date
+          examples:
+          - '1985-12-10'
     SpecialtyRef:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - name
@@ -1173,7 +1813,7 @@ components:
       - lastName
       - licenseNumber
       - specialtyId
-      properties: &id012
+      properties:
         firstName:
           type: string
           minLength: 2
@@ -1201,10 +1841,33 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      properties: *id012
+      properties:
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Gregory
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - House
+        licenseNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+          examples:
+          - MN-88421
+        specialtyId:
+          type: integer
+          minimum: 1
+          examples:
+          - 1
     Doctor:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - firstName
@@ -1229,7 +1892,9 @@ components:
           examples:
           - MN-88421
         specialty:
-          $ref: '#/components/schemas/SpecialtyRef'
+          anyOf:
+          - $ref: '#/components/schemas/SpecialtyRef'
+          - type: 'null'
     NurseInput:
       type: object
       additionalProperties: false
@@ -1237,20 +1902,20 @@ components:
       - firstName
       - lastName
       - licenseNumber
-      properties: &id013
-        firstName: &id014
+      properties:
+        firstName:
           type: string
           minLength: 2
           maxLength: 120
           examples:
           - Florence
-        lastName: &id015
+        lastName:
           type: string
           minLength: 2
           maxLength: 120
           examples:
           - Nightingale
-        licenseNumber: &id016
+        licenseNumber:
           type: string
           minLength: 4
           maxLength: 20
@@ -1260,10 +1925,28 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
-      properties: *id013
+      properties:
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Florence
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Nightingale
+        licenseNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+          examples:
+          - EN-10234
     Nurse:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - firstName
@@ -1274,12 +1957,27 @@ components:
           type: integer
           examples:
           - 1
-        firstName: *id014
-        lastName: *id015
-        licenseNumber: *id016
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Florence
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Nightingale
+        licenseNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+          examples:
+          - EN-10234
     PatientRef:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - firstName
@@ -1299,7 +1997,7 @@ components:
           - Lovelace
     DoctorRef:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - firstName
@@ -1357,7 +2055,9 @@ components:
           - 30
           default: 30
         reason:
-          type: string
+          type:
+          - string
+          - 'null'
           minLength: 3
           maxLength: 255
           examples:
@@ -1389,7 +2089,7 @@ components:
           $ref: '#/components/schemas/AppointmentStatus'
     Appointment:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - scheduledAt
@@ -1397,6 +2097,8 @@ components:
       - status
       - patient
       - doctor
+      - reason
+      - cancelledAt
       properties:
         id:
           type: integer
@@ -1423,9 +2125,13 @@ components:
           - 'null'
           format: date-time
         patient:
-          $ref: '#/components/schemas/PatientRef'
+          anyOf:
+          - $ref: '#/components/schemas/PatientRef'
+          - type: 'null'
         doctor:
-          $ref: '#/components/schemas/DoctorRef'
+          anyOf:
+          - $ref: '#/components/schemas/DoctorRef'
+          - type: 'null'
     UserInput:
       type: object
       additionalProperties: false
@@ -1433,38 +2139,61 @@ components:
       - name
       - email
       - password
-      properties: &id017
+      properties:
         name:
           type: string
           minLength: 2
           maxLength: 120
           examples:
-          - Tomás Fernández
+          - Usuario Demo
         email:
           type: string
           maxLength: 255
           format: email
           examples:
-          - tomas@gmail.com
+          - usuario@example.com
         password:
           type: string
           minLength: 8
           maxLength: 72
           examples:
           - example-password-123
+          writeOnly: true
+          description: Entre 8 caracteres y 72 bytes UTF-8. Se conservan los espacios.
     UserUpdate:
       type: object
       additionalProperties: false
       minProperties: 1
-      properties: *id017
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          examples:
+          - Usuario Demo
+        email:
+          type: string
+          maxLength: 255
+          format: email
+          examples:
+          - usuario@example.com
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          examples:
+          - example-password-123
+          writeOnly: true
+          description: Entre 8 caracteres y 72 bytes UTF-8. Se conservan los espacios.
     User:
       type: object
-      additionalProperties: true
+      additionalProperties: false
       required:
       - id
       - name
       - email
       - role
+      - isActive
       properties:
         id:
           type: integer
@@ -1473,19 +2202,24 @@ components:
         name:
           type: string
           examples:
-          - Tomás Fernández
+          - Usuario Demo
         email:
           type: string
           format: email
           examples:
-          - tomas@gmail.com
+          - usuario@example.com
         role:
           type: string
           enum:
-          - ROLE_USER
-          - ROLE_ADMIN
+          - ADMIN
+          - DOCTOR
+          - RECEPTIONIST
           examples:
-          - ROLE_USER
+          - RECEPTIONIST
+        isActive:
+          type: boolean
+          examples:
+          - true
     RoleAssignment:
       type: object
       additionalProperties: false
@@ -1495,10 +2229,11 @@ components:
         role:
           type: string
           enum:
-          - ROLE_USER
-          - ROLE_ADMIN
+          - ADMIN
+          - DOCTOR
+          - RECEPTIONIST
           examples:
-          - ROLE_ADMIN
+          - DOCTOR
     LoginInput:
       type: object
       additionalProperties: false
@@ -1510,11 +2245,58 @@ components:
           type: string
           format: email
           examples:
-          - tomas@gmail.com
+          - usuario@example.com
+          maxLength: 255
         password:
           type: string
           examples:
           - example-password-123
+          writeOnly: true
+          minLength: 1
+          maxLength: 72
+          description: Máximo 72 bytes UTF-8. Se conservan los espacios.
+    Pagination:
+      type: object
+      additionalProperties: false
+      required:
+      - page
+      - limit
+      - total
+      - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    TokenResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      properties:
+        accessToken:
+          type: string
+          description: JWT firmado HS256 con sub, role, iss, aud y exp.
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+          examples:
+          - 900
   responses:
     ValidationError:
       description: Invalid request body, query, or ID
@@ -1537,7 +2319,7 @@ components:
               code: DOCUMENT_NUMBER_TAKEN
               message: Value is already registered
     NotFound:
-      description: Resource does not exist
+      description: Recurso inexistente o fuera del alcance autorizado, cuando corresponde BOLA.
       content:
         application/json:
           schema:
@@ -1547,17 +2329,18 @@ components:
               code: PATIENT_NOT_FOUND
               message: Patient not found
     Unauthorized:
-      description: Invalid login credentials
+      description: Access Token ausente, inválido, expirado o cuenta no autorizada.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
           example:
             error:
-              code: INVALID_CREDENTIALS
-              message: Invalid credentials
+              code: UNAUTHENTICATED
+              message: Authentication is required
     Forbidden:
-      description: Insufficient permissions
+      description: Rol insuficiente, médico no vinculado, alcance no autorizado, origen no permitido o restricción
+        administrativa.
       content:
         application/json:
           schema:
@@ -1566,3 +2349,60 @@ components:
             error:
               code: FORBIDDEN
               message: Insufficient permissions
+    InvalidCredentials:
+      description: Credenciales incorrectas o cuenta inactiva.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INVALID_CREDENTIALS
+              message: Invalid email or password
+    InvalidRefreshToken:
+      description: Cookie ausente o token inválido, expirado o revocado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INVALID_REFRESH_TOKEN
+              message: Invalid or expired refresh token
+    PayloadTooLarge:
+      description: Cuerpo JSON superior al límite de 100 KB.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body too large
+    TooManyRequests:
+      description: Límite de peticiones superado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Too many requests, please try again later
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Segundos hasta poder reintentar.
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access Token obtenido en login o refresh. Pegar solamente el JWT.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: Cookie HttpOnly emitida por login y refresh. El navegador administra su envío; Swagger no
+        puede establecer manualmente la cabecera Cookie. Nombre predeterminado configurable.

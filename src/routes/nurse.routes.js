@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -10,6 +9,11 @@ import {
   deleteNurse,
 } from "../controllers/nurse.controller.js";
 
+import {
+  authenticate,
+  authorize,
+} from "../middlewares/auth.middleware.js";
+
 import { validateBody } from "../middlewares/validate-body.middleware.js";
 import { validateId } from "../middlewares/validate-id.middleware.js";
 
@@ -20,37 +24,64 @@ import {
 
 export const nurseRouter = Router();
 
-// Buscar enfermeros
-nurseRouter.get("/search", searchNurses);
+// ==========================================
+// AUTENTICACION
+// ==========================================
 
-// Listar todos los enfermeros
-nurseRouter.get("/", listNurses);
+// Todas las rutas requieren un JWT valido.
+nurseRouter.use(authenticate);
 
-// Obtener un enfermero por ID
+// ==========================================
+// CONSULTAS
+// ==========================================
+
+// Buscar enfermeros: todos los roles.
+nurseRouter.get(
+  "/search",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  searchNurses,
+);
+
+// Listar enfermeros: todos los roles.
+nurseRouter.get(
+  "/",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  listNurses,
+);
+
+// Obtener enfermero por ID: todos los roles.
 nurseRouter.get(
   "/:id",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
   validateId("Nurse"),
   getNurseById,
 );
 
-// Crear un enfermero
+// ==========================================
+// ADMINISTRACION
+// ==========================================
+
+// Crear enfermero: solamente ADMIN.
 nurseRouter.post(
   "/",
+  authorize("ADMIN"),
   validateBody(createNurseDto),
   createNurse,
 );
 
-// Actualizar un enfermero
+// Actualizar enfermero: solamente ADMIN.
 nurseRouter.patch(
   "/:id",
+  authorize("ADMIN"),
   validateId("Nurse"),
   validateBody(updateNurseDto),
   updateNurse,
 );
 
-// Eliminar un enfermero
+// Eliminar enfermero: solamente ADMIN.
 nurseRouter.delete(
   "/:id",
+  authorize("ADMIN"),
   validateId("Nurse"),
   deleteNurse,
 );

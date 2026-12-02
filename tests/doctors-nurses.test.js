@@ -1,4 +1,3 @@
-
 import {
   describe,
   it,
@@ -12,6 +11,7 @@ import request from "supertest";
 
 import { createApp } from "../src/app.js";
 import { Specialty } from "../src/models/index.js";
+import { withAdmin } from "./helpers/auth.js";
 
 import {
   setupTestDatabase,
@@ -44,7 +44,6 @@ describe("Doctors and Nurses API", () => {
   beforeEach(async () => {
     await cleanTestDatabase();
 
-    // Cada test tiene su propia especialidad.
     const specialty = await Specialty.create({
       name: "Cardiología",
     });
@@ -61,12 +60,11 @@ describe("Doctors and Nurses API", () => {
   // ==========================================
 
   it("POST /api/doctors crea un medico", async () => {
-    const response = await request(app)
-      .post("/api/doctors")
-      .send(validDoctor());
+    const response = await withAdmin(
+      request(app).post("/api/doctors"),
+    ).send(validDoctor());
 
     assert.equal(response.status, 201);
-
     assert.ok(response.body.data.id);
 
     assert.equal(
@@ -96,16 +94,17 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("GET /api/doctors/:id devuelve especialidad anidada", async () => {
-    const created = await request(app)
-      .post("/api/doctors")
-      .send(validDoctor());
+    const created = await withAdmin(
+      request(app).post("/api/doctors"),
+    ).send(validDoctor());
 
     assert.equal(created.status, 201);
 
     const doctorId = created.body.data.id;
 
-    const response = await request(app)
-      .get(`/api/doctors/${doctorId}`);
+    const response = await withAdmin(
+      request(app).get(`/api/doctors/${doctorId}`),
+    );
 
     assert.equal(response.status, 200);
 
@@ -124,15 +123,15 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("POST /api/doctors rechaza matriculas duplicadas", async () => {
-    const first = await request(app)
-      .post("/api/doctors")
-      .send(validDoctor());
+    const first = await withAdmin(
+      request(app).post("/api/doctors"),
+    ).send(validDoctor());
 
     assert.equal(first.status, 201);
 
-    const response = await request(app)
-      .post("/api/doctors")
-      .send(validDoctor());
+    const response = await withAdmin(
+      request(app).post("/api/doctors"),
+    ).send(validDoctor());
 
     assert.equal(response.status, 409);
 
@@ -143,14 +142,14 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("POST /api/doctors rechaza especialidad inexistente", async () => {
-    const response = await request(app)
-      .post("/api/doctors")
-      .send({
-        firstName: "James",
-        lastName: "Wilson",
-        licenseNumber: "MN-99999999",
-        specialtyId: 2147483647,
-      });
+    const response = await withAdmin(
+      request(app).post("/api/doctors"),
+    ).send({
+      firstName: "James",
+      lastName: "Wilson",
+      licenseNumber: "MN-99999999",
+      specialtyId: 2147483647,
+    });
 
     assert.equal(response.status, 400);
 
@@ -165,12 +164,11 @@ describe("Doctors and Nurses API", () => {
   // ==========================================
 
   it("POST /api/nurses crea un enfermero", async () => {
-    const response = await request(app)
-      .post("/api/nurses")
-      .send(validNurse);
+    const response = await withAdmin(
+      request(app).post("/api/nurses"),
+    ).send(validNurse);
 
     assert.equal(response.status, 201);
-
     assert.ok(response.body.data.id);
 
     assert.equal(
@@ -190,16 +188,17 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("GET /api/nurses/:id devuelve el enfermero", async () => {
-    const created = await request(app)
-      .post("/api/nurses")
-      .send(validNurse);
+    const created = await withAdmin(
+      request(app).post("/api/nurses"),
+    ).send(validNurse);
 
     assert.equal(created.status, 201);
 
     const nurseId = created.body.data.id;
 
-    const response = await request(app)
-      .get(`/api/nurses/${nurseId}`);
+    const response = await withAdmin(
+      request(app).get(`/api/nurses/${nurseId}`),
+    );
 
     assert.equal(response.status, 200);
 
@@ -215,15 +214,15 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("POST /api/nurses rechaza matriculas duplicadas", async () => {
-    const first = await request(app)
-      .post("/api/nurses")
-      .send(validNurse);
+    const first = await withAdmin(
+      request(app).post("/api/nurses"),
+    ).send(validNurse);
 
     assert.equal(first.status, 201);
 
-    const response = await request(app)
-      .post("/api/nurses")
-      .send(validNurse);
+    const response = await withAdmin(
+      request(app).post("/api/nurses"),
+    ).send(validNurse);
 
     assert.equal(response.status, 409);
 
@@ -234,11 +233,11 @@ describe("Doctors and Nurses API", () => {
   });
 
   it("POST /api/nurses rechaza un body invalido", async () => {
-    const response = await request(app)
-      .post("/api/nurses")
-      .send({
-        firstName: "F",
-      });
+    const response = await withAdmin(
+      request(app).post("/api/nurses"),
+    ).send({
+      firstName: "F",
+    });
 
     assert.equal(response.status, 400);
 

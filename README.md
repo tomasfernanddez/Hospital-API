@@ -1,65 +1,109 @@
+
 # 🏥 Hospital API
+
+![Node.js](https://img.shields.io/badge/Node.js-26.x-339933)
+![Express](https://img.shields.io/badge/Express-5-black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)
+![Sequelize](https://img.shields.io/badge/Sequelize-6-52B0E7)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
+![Tests](https://img.shields.io/badge/Tests-160%20passed-brightgreen)
+![Postman](https://img.shields.io/badge/Postman-333%20passed-brightgreen)
+![License](https://img.shields.io/badge/License-ISC-blue)
 
 API REST para la gestión de recursos hospitalarios, desarrollada con **Node.js, Express, Sequelize y PostgreSQL**.
 
-El proyecto permite administrar usuarios, pacientes, médicos, enfermeros, especialidades y turnos médicos, aplicando validaciones de datos, relaciones entre entidades, restricciones de integridad y manejo centralizado de errores.
+El proyecto permite administrar usuarios, pacientes, médicos, enfermeros, especialidades y turnos médicos, incorporando autenticación mediante JWT, autorización basada en roles, protección de recursos, validaciones de entrada y manejo centralizado de errores.
 
-Incluye documentación interactiva mediante **Swagger UI y OpenAPI**, pruebas con Postman y una suite de **41 tests automatizados**.
+Incluye un sistema de Refresh Tokens con rotación transaccional, detección de reutilización y revocación de sesiones.
 
-## 1. Tecnologías utilizadas
+La API fue verificada mediante **160 tests automatizados** y **333 assertions de Postman**, además de contar con documentación interactiva mediante Swagger UI y OpenAPI.
+
+## 1. Objetivos del proyecto
+
+- Desarrollar una API REST modular y mantenible.
+- Administrar recursos hospitalarios y sus relaciones.
+- Garantizar la integridad de los datos.
+- Implementar autenticación y autorización.
+- Proteger recursos y propiedades sensibles.
+- Aplicar buenas prácticas de OWASP API Security.
+- Administrar sesiones mediante Refresh Tokens.
+- Documentar los contratos HTTP mediante OpenAPI.
+- Verificar el comportamiento mediante pruebas reproducibles.
+
+## 2. Tecnologías utilizadas
 
 | Tecnología | Descripción |
 |---|---|
 | Node.js 26.x | Entorno de ejecución de JavaScript |
 | Express 5 | Framework para desarrollar la API REST |
 | PostgreSQL 16 | Base de datos relacional |
-| Sequelize 6 | ORM para gestionar los modelos y sus relaciones |
+| Sequelize 6 | ORM y gestión de asociaciones |
 | Yup 1 | Validación de datos de entrada |
 | bcrypt 6 | Hash de contraseñas |
-| Docker Compose | Administración de PostgreSQL mediante contenedores |
-| Swagger UI / OpenAPI | Documentación de endpoints y contratos HTTP |
-| node:test | Framework nativo de testing de Node.js |
-| Supertest 7 | Pruebas HTTP automatizadas |
-| CORS | Configuración de orígenes permitidos |
+| jsonwebtoken 9 | Generación y verificación de JWT |
+| node:crypto | Generación y hashing de Refresh Tokens |
+| Helmet 8 | Cabeceras HTTP de seguridad |
+| express-rate-limit 8 | Limitación de peticiones |
+| cookie-parser | Procesamiento de cookies |
+| CORS | Control de orígenes permitidos |
 | dotenv | Administración de variables de entorno |
+| Docker Compose | Administración de PostgreSQL |
+| Swagger UI 5 | Documentación interactiva |
+| OpenAPI 3.1 | Especificación de contratos HTTP |
+| node:test | Framework nativo de testing |
+| Supertest 7 | Pruebas HTTP automatizadas |
+| Postman | Pruebas funcionales de integración |
 
-El proyecto utiliza **JavaScript con ES Modules**.
+El proyecto utiliza JavaScript con ES Modules.
 
-## 2. Arquitectura
+## 3. Arquitectura
 
-La aplicación sigue una arquitectura por capas:
+La aplicación sigue una arquitectura por capas, separando las responsabilidades de configuración, acceso a datos, validación, seguridad y lógica de negocio.
 
 ```text
 HTTP Request
      |
      v
+Security Middlewares
+     |
+     v
    Router
      |
      v
- Middleware
+Authentication / Authorization
+     |
+     v
+Validation Middlewares / DTOs
      |
      v
  Controller
      |
-     v
- Sequelize Model
-     |
-     v
- PostgreSQL
+     +------> Services / Utils
+     |               |
+     v               v
+      Sequelize Models
+             |
+             v
+         PostgreSQL
 ```
 
-Cada capa cumple una responsabilidad específica:
+### Responsabilidades
 
-- **Routes:** definen las rutas y los métodos HTTP.
-- **Middlewares:** validan las solicitudes, procesan identificadores y gestionan errores.
-- **Controllers:** coordinan las operaciones y construyen las respuestas HTTP.
-- **DTOs:** definen los datos de entrada permitidos y los campos expuestos.
-- **Models:** representan las entidades del sistema y sus asociaciones.
-- **Database:** configura la conexión con PostgreSQL mediante Sequelize.
+| Capa | Responsabilidad |
+|---|---|
+| Config | Configuración de PostgreSQL, JWT y Refresh Tokens |
+| Routes | Definición de rutas y métodos HTTP |
+| Middlewares | Autenticación, autorización, validación y errores |
+| Controllers | Coordinación de operaciones y respuestas HTTP |
+| DTOs | Validación de entradas y control de propiedades expuestas |
+| Services | Lógica de negocio y administración de sesiones |
+| Models | Entidades, restricciones y asociaciones |
+| Utils | Funciones reutilizables de seguridad y paginación |
+| Errors | Representación centralizada de errores de aplicación |
 
 ### Formato de respuestas
 
-Las respuestas exitosas que devuelven recursos utilizan el formato:
+Las respuestas exitosas de recursos individuales utilizan:
 
 ```json
 {
@@ -69,7 +113,23 @@ Las respuestas exitosas que devuelven recursos utilizan el formato:
 }
 ```
 
-Las operaciones de eliminación exitosas devuelven HTTP `204 No Content`.
+Las respuestas de colecciones paginadas utilizan:
+
+```json
+{
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 0,
+    "totalPages": 0
+  }
+}
+```
+
+Las eliminaciones exitosas y el logout devuelven HTTP 204 No Content.
+
+El login y la renovación de tokens poseen un contrato de respuesta específico.
 
 Los errores utilizan una estructura consistente:
 
@@ -82,128 +142,166 @@ Los errores utilizan una estructura consistente:
 }
 ```
 
-Los errores de validación también pueden incluir un arreglo `details`.
+Los errores de validación pueden incluir un arreglo `details`.
 
-## 3. Funcionalidades
+## 4. Funcionalidades
 
 ### Usuarios
 
 - Crear, listar, consultar, actualizar y eliminar usuarios.
 - Buscar usuarios por nombre o email.
 - Validar emails únicos.
-- Almacenar contraseñas hasheadas mediante bcrypt.
-- Iniciar sesión utilizando email y contraseña.
-- Gestionar los roles `ROLE_USER` y `ROLE_ADMIN`.
-- Evitar exponer contraseñas y hashes en las respuestas.
+- Almacenar contraseñas mediante bcrypt.
+- Iniciar sesión con email y contraseña.
+- Consultar el perfil autenticado.
+- Gestionar los roles ADMIN, DOCTOR y RECEPTIONIST.
+- Asignar roles mediante un endpoint específico.
+- Controlar el estado activo o inactivo de las cuentas.
+- Evitar la exposición de contraseñas y hashes.
+- Impedir la asignación arbitraria de propiedades sensibles.
+- Impedir que un administrador modifique su propio rol o elimine su propia cuenta.
 
 ### Pacientes
 
-- Registrar pacientes.
-- Consultar pacientes por identificador.
-- Listar pacientes ordenados por ID.
-- Actualizar parcialmente sus datos.
+- Registrar, consultar, listar, buscar y actualizar pacientes.
 - Validar documentos de identidad únicos.
 - Validar fechas de nacimiento.
 - Eliminar pacientes sin turnos asociados.
-- Impedir la eliminación de pacientes que tengan turnos registrados.
+- Impedir eliminaciones que violen la integridad referencial.
+- Restringir el acceso de médicos a pacientes vinculados mediante sus turnos.
+- Paginar resultados.
 
 ### Especialidades
 
-- Registrar especialidades médicas.
 - Consultar el catálogo de especialidades.
-- Asociar médicos con especialidades.
-- Mantener la integridad referencial entre especialidades y médicos.
+- Consultar especialidades por identificador.
+- Asociar médicos con especialidades existentes.
+- Cargar especialidades iniciales mediante el seed.
+- Mantener la integridad referencial.
 
 ### Médicos
 
-- Registrar médicos.
-- Consultar y listar médicos.
-- Asociar cada médico con una especialidad existente.
+- Registrar, consultar, listar, buscar, actualizar y eliminar médicos.
+- Asociar médicos con especialidades existentes.
 - Validar matrículas profesionales únicas.
 - Devolver información anidada de la especialidad.
-- Rechazar especialidades inexistentes.
+- Vincular una cuenta de usuario con un médico.
+- Proteger la modificación directa de la propiedad `userId`.
+- Paginar resultados.
 
 ### Enfermeros
 
-- Registrar enfermeros.
-- Consultar y listar enfermeros.
+- Registrar, consultar, listar, buscar, actualizar y eliminar enfermeros.
 - Validar matrículas profesionales únicas.
 - Rechazar datos incompletos o inválidos.
+- Paginar resultados.
 
 ### Turnos médicos
 
 - Crear turnos vinculados con pacientes y médicos.
-- Consultar, listar y eliminar turnos.
+- Consultar, listar, actualizar y eliminar turnos.
 - Mostrar información anidada de pacientes y médicos.
 - Filtrar por médico, fecha, documento y nombre del paciente.
-- Combinar múltiples criterios de búsqueda.
-- Ordenar turnos por fecha ascendente.
-- Evitar que un médico tenga dos turnos a la misma hora exacta.
+- Combinar criterios de búsqueda.
+- Ordenar turnos cronológicamente.
+- Evitar turnos duplicados para un médico a la misma hora.
 - Cancelar turnos sin eliminarlos.
 - Registrar automáticamente la fecha de cancelación.
 - Impedir cancelar dos veces el mismo turno.
+- Restringir el acceso de médicos a sus propios turnos.
+- Paginar listados y búsquedas.
 
-## 4. Modelo de datos
+### Autenticación y sesiones
 
-El sistema está compuesto por seis entidades principales:
+- Login mediante email y contraseña.
+- Access Tokens JWT de corta duración.
+- Refresh Tokens opacos de alta entropía.
+- Persistencia de hashes SHA-256 de Refresh Tokens.
+- Cookies HttpOnly.
+- Rotación transaccional.
+- Detección de reutilización de tokens revocados.
+- Revocación preventiva de sesiones comprometidas.
+- Logout y eliminación de cookies.
 
-| Entidad | Descripción |
-|---|---|
-| `User` | Usuarios del sistema |
-| `Patient` | Pacientes del hospital |
-| `Specialty` | Especialidades médicas |
-| `Doctor` | Médicos registrados |
-| `Nurse` | Enfermeros registrados |
-| `Appointment` | Turnos médicos |
+## 5. Modelo de datos
+
+El sistema está compuesto por siete entidades.
+
+| Entidad | Tabla | Descripción |
+|---|---|---|
+| User | users | Usuarios del sistema |
+| Patient | patients | Pacientes del hospital |
+| Specialty | specialties | Especialidades médicas |
+| Doctor | doctors | Médicos registrados |
+| Nurse | nurses | Enfermeros registrados |
+| Appointment | appointments | Turnos médicos |
+| RefreshToken | refresh_tokens | Sesiones renovables |
 
 ### Relaciones
 
-**Specialty — Doctor (1:N)**
+```mermaid
+erDiagram
+    USER ||--o| DOCTOR : "puede vincularse"
+    USER ||--o{ REFRESH_TOKEN : "posee"
+    SPECIALTY ||--o{ DOCTOR : "agrupa"
+    PATIENT ||--o{ APPOINTMENT : "solicita"
+    DOCTOR ||--o{ APPOINTMENT : "atiende"
+```
 
-Una especialidad puede tener múltiples médicos, mientras que cada médico pertenece a una única especialidad.
+- Specialty - Doctor (1:N): una especialidad puede tener múltiples médicos.
+- Patient - Appointment (1:N): un paciente puede tener múltiples turnos.
+- Doctor - Appointment (1:N): un médico puede atender múltiples turnos.
+- Patient - Doctor (N:M): la relación se resuelve mediante Appointment.
+- User - Doctor (1:0..1): un usuario puede estar asociado a un médico y un médico puede tener una cuenta de usuario. La asociación es opcional.
+- User - RefreshToken (1:N): un usuario puede tener múltiples sesiones renovables.
 
-**Patient — Appointment (1:N)**
+Nurse es una entidad independiente en el alcance actual del proyecto.
 
-Un paciente puede tener múltiples turnos, pero cada turno pertenece a un único paciente.
+### RefreshToken
 
-**Doctor — Appointment (1:N)**
+| Campo | Descripción |
+|---|---|
+| id | Identificador de la sesión |
+| userId | Usuario propietario |
+| tokenHash | Hash SHA-256 del token original |
+| expiresAt | Fecha de expiración |
+| revokedAt | Fecha de revocación o null |
+| createdAt | Fecha de creación |
+| updatedAt | Última actualización |
 
-Un médico puede atender múltiples turnos, pero cada turno está asignado a un único médico.
-
-**Patient — Doctor (N:M)**
-
-La relación entre pacientes y médicos se resuelve mediante `Appointment`, una entidad intermedia que almacena información propia del turno.
-
-Los modelos `User` y `Nurse` son independientes de estas asociaciones en el MVP.
+El Refresh Token original nunca se persiste en PostgreSQL.
 
 ### Restricciones de integridad
 
 PostgreSQL garantiza:
 
-- Email único para usuarios.
-- Documento único para pacientes.
-- Matrícula única para médicos y enfermeros.
+- Emails únicos para usuarios.
+- Documentos únicos para pacientes.
+- Matrículas únicas para médicos y enfermeros.
 - Especialidades válidas para médicos.
 - Pacientes y médicos existentes para cada turno.
-- Horario único por médico mediante la combinación `doctor_id` y `scheduled_at`.
+- Horario único por médico mediante doctor_id y scheduled_at.
+- Unicidad de la asociación entre User y Doctor.
+- Unicidad del hash de Refresh Tokens.
 - Restricciones de eliminación para entidades relacionadas.
+- Eliminación en cascada de Refresh Tokens al eliminar su usuario.
+- Desvinculación del médico cuando se elimina su cuenta de usuario.
 
-La restricción de horarios impide dos turnos exactamente a la misma hora, pero no detecta por sí sola todos los posibles solapamientos entre intervalos.
+La restricción de horarios impide dos turnos exactamente a la misma hora, pero no detecta por sí sola todos los solapamientos entre intervalos.
 
 ### Tipos ENUM
 
-El proyecto utiliza tipos ENUM nativos de PostgreSQL.
-
-**Roles de usuario:**
+Roles de usuario:
 
 ```sql
-CREATE TYPE user_role AS ENUM (
-  'ROLE_USER',
-  'ROLE_ADMIN'
+CREATE TYPE hospital_user_role AS ENUM (
+  'ADMIN',
+  'DOCTOR',
+  'RECEPTIONIST'
 );
 ```
 
-**Estados de turnos:**
+Estados de turnos:
 
 ```sql
 CREATE TYPE appointment_status AS ENUM (
@@ -214,18 +312,21 @@ CREATE TYPE appointment_status AS ENUM (
 );
 ```
 
-Ambos tipos se preparan durante la sincronización del esquema.
+Los scripts de configuración preparan los tipos necesarios y contemplan la actualización del esquema de usuarios anterior.
 
-## 5. Requisitos previos
+## 6. Requisitos previos
 
-Para ejecutar el proyecto se necesita:
+- Node.js 26.x.
+- npm.
+- Git.
+- Docker Desktop o Docker Engine con Docker Compose.
 
-- Node.js 26.x
-- npm
-- Git
-- Docker Desktop
+Herramientas opcionales:
 
-Opcionalmente, se puede utilizar un cliente SQL como DBeaver, TablePlus o pgAdmin.
+- Postman.
+- DBeaver.
+- pgAdmin.
+- TablePlus.
 
 Verificar las herramientas instaladas:
 
@@ -236,7 +337,7 @@ docker --version
 docker compose version
 ```
 
-## 6. Instalación y configuración
+## 7. Instalación y configuración
 
 ### Paso 1. Clonar el repositorio
 
@@ -248,77 +349,113 @@ cd Hospital-API
 ### Paso 2. Instalar dependencias
 
 ```bash
-npm install
+npm ci
 ```
 
-Este comando instala las dependencias definidas en `package.json`.
+Este comando instala las dependencias respetando las versiones registradas en package-lock.json.
+
+También puede utilizarse:
+
+```bash
+npm install
+```
 
 ### Paso 3. Configurar las variables de entorno
 
 Crear un archivo `.env` a partir de `.env.example`.
 
-En PowerShell:
+PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-En Bash:
+Bash:
 
 ```bash
 cp .env.example .env
 ```
 
-Configurar las variables:
+Configuración de referencia:
 
 ```dotenv
+NODE_ENV=development
 PORT=3000
+
 CORS_ORIGIN=http://localhost:5173
+API_ORIGIN=http://localhost:3000
 
 DB_HOST=127.0.0.1
 DB_PORT=5433
 DB_NAME=nodepgdb
 DB_USER=postgres
-DB_PASSWORD=TU_PASSWORD
+DB_PASSWORD=change_me
 DB_LOGGING=false
+
+JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET
+JWT_EXPIRES_IN=15m
+JWT_ISSUER=hospital-api
+JWT_AUDIENCE=hospital-clients
+
+SEED_ADMIN_PASSWORD=REPLACE_ME
+SEED_DOCTOR_PASSWORD=REPLACE_ME
+SEED_RECEPTIONIST_PASSWORD=REPLACE_ME
+
+REFRESH_TOKEN_EXPIRES_IN_DAYS=7
+REFRESH_TOKEN_COOKIE_NAME=refreshToken
 ```
+
+Reemplazar los valores ficticios antes de iniciar la aplicación.
+
+Generar un secreto JWT aleatorio:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+### Variables de entorno
 
 | Variable | Descripción |
 |---|---|
-| `PORT` | Puerto donde se ejecuta la API |
-| `CORS_ORIGIN` | Orígenes permitidos para las solicitudes HTTP |
-| `DB_HOST` | Host de PostgreSQL |
-| `DB_PORT` | Puerto de PostgreSQL |
-| `DB_NAME` | Nombre de la base de datos |
-| `DB_USER` | Usuario de PostgreSQL |
-| `DB_PASSWORD` | Contraseña de PostgreSQL |
-| `DB_LOGGING` | Habilita o deshabilita los logs SQL |
+| NODE_ENV | Entorno de ejecución |
+| PORT | Puerto de la API |
+| CORS_ORIGIN | Orígenes permitidos, separados por comas |
+| API_ORIGIN | Origen público de la API |
+| DB_HOST | Host de PostgreSQL |
+| DB_PORT | Puerto de PostgreSQL |
+| DB_NAME | Nombre de la base de datos |
+| DB_USER | Usuario de PostgreSQL |
+| DB_PASSWORD | Contraseña de PostgreSQL |
+| DB_LOGGING | Habilitación de logs SQL |
+| JWT_SECRET | Secreto de firma de JWT |
+| JWT_EXPIRES_IN | Duración del Access Token |
+| JWT_ISSUER | Emisor esperado del JWT |
+| JWT_AUDIENCE | Audiencia esperada del JWT |
+| SEED_ADMIN_PASSWORD | Contraseña del administrador de demostración |
+| SEED_DOCTOR_PASSWORD | Contraseña del médico de demostración |
+| SEED_RECEPTIONIST_PASSWORD | Contraseña del recepcionista de demostración |
+| REFRESH_TOKEN_EXPIRES_IN_DAYS | Duración del Refresh Token, entre 1 y 30 días |
+| REFRESH_TOKEN_COOKIE_NAME | Nombre de la cookie de renovación |
 
-El puerto `5433` permite evitar conflictos con una instalación local de PostgreSQL que utilice `5432`.
+El puerto 5433 corresponde al entorno de desarrollo documentado. Debe coincidir con el puerto publicado por Docker Compose.
 
-**Importante:** las credenciales de `.env` deben coincidir con la configuración de PostgreSQL utilizada por Docker Compose.
-
-No subir `.env` al repositorio.
+Los archivos `.env` y `.env.test` contienen información sensible y no deben subirse al repositorio.
 
 ### Paso 4. Levantar PostgreSQL
-
-Desde la raíz del proyecto:
 
 ```bash
 docker compose up -d --wait
 ```
 
-Verificar el estado del contenedor:
+Verificar el estado:
 
 ```bash
 docker compose ps
 ```
 
-La base de datos debe estar disponible antes de ejecutar los scripts de inicialización.
-
 Los datos persistidos en `./postgres/` sobreviven a la detención normal del contenedor.
 
-No utilizar `docker compose down -v` si se desea conservar los datos de PostgreSQL.
+No eliminar el directorio de persistencia ni los volúmenes de PostgreSQL si se desea conservar los datos.
 
 ### Paso 5. Sincronizar el esquema
 
@@ -326,19 +463,16 @@ No utilizar `docker compose down -v` si se desea conservar los datos de PostgreS
 npm run db:sync
 ```
 
-Este comando ejecuta:
-
-```bash
-node scripts/db-sync.js
-```
-
 El script:
 
-1. Prepara el ENUM `user_role`, si no existe.
-2. Prepara el ENUM `appointment_status`, si no existe.
-3. Importa los modelos y sus asociaciones.
+1. Prepara el esquema de usuarios.
+2. Prepara el ENUM de estados de turnos.
+3. Registra los modelos y sus asociaciones.
 4. Sincroniza las tablas mediante Sequelize.
-5. Cierra la conexión a PostgreSQL.
+5. Actualiza la relación entre User y Doctor.
+6. Cierra la conexión a PostgreSQL.
+
+La sincronización normal no utiliza `--force`.
 
 ### Paso 6. Cargar los datos iniciales
 
@@ -346,43 +480,41 @@ El script:
 npm run db:seed
 ```
 
-Este comando ejecuta:
+El seed prepara el catálogo de especialidades, usuarios de demostración y un médico vinculado a una cuenta de usuario.
 
-```bash
-node scripts/db-seed.js
-```
+Especialidades iniciales:
 
-Carga las siguientes especialidades:
+- Cardiología.
+- Pediatría.
+- Clínica médica.
+- Diagnóstico clínico.
+- Traumatología.
 
-| ID | Especialidad |
-|---|---|
-| Generado por PostgreSQL | Cardiología |
-| Generado por PostgreSQL | Pediatría |
-| Generado por PostgreSQL | Clínica médica |
-| Generado por PostgreSQL | Diagnóstico clínico |
-| Generado por PostgreSQL | Traumatología |
+Usuarios de demostración:
 
-El script utiliza `ignoreDuplicates: true` para evitar repetir especialidades ya registradas, apoyándose en la restricción de unicidad de la base.
+| Email | Rol | Variable de contraseña |
+|---|---|---|
+| admin@hospital.local | ADMIN | SEED_ADMIN_PASSWORD |
+| doctor@hospital.local | DOCTOR | SEED_DOCTOR_PASSWORD |
+| receptionist@hospital.local | RECEPTIONIST | SEED_RECEPTIONIST_PASSWORD |
+
+El médico de demostración utiliza la matrícula `DEMO-001`.
+
+Las cuentas de demostración deben utilizarse exclusivamente en entornos de desarrollo.
 
 ### Reinicialización opcional
-
-También existe el comando:
 
 ```bash
 npm run db:reset
 ```
 
-Este script ejecuta:
+ADVERTENCIA: este comando ejecuta la sincronización con `--force` y vuelve a cargar los datos iniciales.
 
-```bash
-node scripts/db-sync.js --force && node scripts/db-seed.js
-```
+Elimina los datos de las tablas sincronizadas.
 
-**Advertencia:** `--force` elimina y recrea las tablas sincronizadas, lo que provoca la pérdida de sus datos.
+Utilizar únicamente en una base descartable de desarrollo. El script rechaza `--force` cuando NODE_ENV es production.
 
-Utilizarlo únicamente en una base de desarrollo cuyos datos puedan descartarse. No ejecutarlo en producción.
-
-### Paso 7. Iniciar la API
+### Paso 7. Iniciar la aplicación
 
 Modo desarrollo:
 
@@ -396,16 +528,14 @@ Modo normal:
 npm start
 ```
 
-Con la configuración predeterminada, el servidor estará disponible en:
+URL predeterminada:
 
-```text
 http://localhost:3000
-```
 
-Verificar su funcionamiento:
+Verificar el funcionamiento:
 
 ```http
-GET http://localhost:3000/api/health
+GET /api/health
 ```
 
 Respuesta esperada:
@@ -416,85 +546,568 @@ Respuesta esperada:
 }
 ```
 
-## 7. Endpoints de la API
+## 8. Autenticación mediante JWT
 
-La URL base es:
+La API utiliza autenticación Bearer mediante JSON Web Tokens.
+
+### Access Token
+
+Características:
+
+- Formato JWT.
+- Firma HS256.
+- Duración predeterminada de 15 minutos.
+- Secreto almacenado en variables de entorno.
+- Validación de firma, expiración, emisor y audiencia.
+
+Claims principales:
+
+| Claim | Descripción |
+|---|---|
+| sub | Identificador del usuario |
+| role | Rol del usuario |
+| iss | Emisor del token |
+| aud | Audiencia del token |
+| iat | Fecha de emisión |
+| exp | Fecha de expiración |
+
+### Login
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "admin@hospital.local",
+  "password": "TU_PASSWORD_DE_DEMO"
+}
+```
+
+Respuesta HTTP 200:
+
+```json
+{
+  "accessToken": "eyJ...",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+```
+
+La respuesta también incluye una cookie HttpOnly con el Refresh Token.
+
+El servidor verifica las contraseñas mediante bcrypt.
+
+Los usuarios inexistentes, inactivos o con credenciales incorrectas reciben una respuesta uniforme de autenticación fallida durante la validación inicial.
+
+### Solicitudes autenticadas
+
+```http
+GET /api/patients
+Authorization: Bearer ACCESS_TOKEN
+```
+
+El middleware de autenticación:
+
+1. Extrae el token de la cabecera Authorization.
+2. Verifica su firma y sus claims.
+3. Consulta el usuario en PostgreSQL.
+4. Comprueba que el usuario exista y esté activo.
+5. Verifica que el rol del token coincida con el rol vigente.
+6. Incorpora los datos de autenticación a la solicitud.
+
+### Perfil autenticado
+
+```http
+GET /api/auth/me
+Authorization: Bearer ACCESS_TOKEN
+```
+
+Respuesta de ejemplo:
+
+```json
+{
+  "data": {
+    "id": 1,
+    "name": "Administrador",
+    "email": "admin@hospital.local",
+    "role": "ADMIN",
+    "isActive": true
+  }
+}
+```
+
+No se exponen contraseñas ni hashes.
+
+### Diferencia entre 401 y 403
+
+- 401 Unauthorized: autenticación ausente o inválida.
+- 403 Forbidden: usuario autenticado sin permisos suficientes.
+
+## 9. Autorización basada en roles (RBAC)
+
+La API utiliza tres roles.
+
+### ADMIN
+
+Administrador del sistema.
+
+Puede administrar usuarios, asignar roles y gestionar los recursos hospitalarios.
+
+### DOCTOR
+
+Médico del sistema.
+
+Puede consultar recursos de referencia, sus propios turnos y los pacientes asociados a esos turnos.
+
+No puede administrar usuarios ni modificar recursos hospitalarios.
+
+### RECEPTIONIST
+
+Personal de recepción.
+
+Puede consultar los recursos hospitalarios y gestionar pacientes y turnos mediante las operaciones autorizadas.
+
+No puede administrar usuarios, médicos ni enfermeros.
+
+### Matriz de permisos
+
+| Operación | ADMIN | DOCTOR | RECEPTIONIST |
+|---|---|---|---|
+| Consultar usuarios | Sí | No | No |
+| Administrar usuarios | Sí | No | No |
+| Asignar roles | Sí | No | No |
+| Consultar pacientes | Todos | Vinculados | Todos |
+| Crear pacientes | Sí | No | Sí |
+| Actualizar pacientes | Sí | No | Sí |
+| Eliminar pacientes | Sí | No | No |
+| Consultar médicos | Sí | Sí | Sí |
+| Administrar médicos | Sí | No | No |
+| Consultar enfermeros | Sí | Sí | Sí |
+| Administrar enfermeros | Sí | No | No |
+| Consultar especialidades | Sí | Sí | Sí |
+| Consultar turnos | Todos | Propios | Todos |
+| Crear turnos | Sí | No | Sí |
+| Actualizar turnos | Sí | No | Sí |
+| Eliminar turnos | Sí | No | No |
+| Consultar perfil propio | Sí | Sí | Sí |
+
+### Asignación de roles
+
+```http
+PATCH /api/users/2/role
+Authorization: Bearer ADMIN_ACCESS_TOKEN
+Content-Type: application/json
+```
+
+```json
+{
+  "role": "DOCTOR"
+}
+```
+
+Los usuarios nuevos reciben el rol RECEPTIONIST por defecto.
+
+Los campos role, isActive y passwordHash no pueden asignarse arbitrariamente mediante los endpoints generales de creación y actualización.
+
+La vinculación entre una cuenta de usuario y un médico se prepara mediante el seed o mediante una operación administrativa controlada sobre la base de datos. No existe un endpoint público general para establecer esa asociación.
+
+## 10. Refresh Tokens y administración de sesiones
+
+La API implementa Refresh Tokens opacos para renovar sesiones sin solicitar nuevamente las credenciales en cada expiración del Access Token.
+
+### Generación
+
+Los Refresh Tokens se generan mediante:
+
+```javascript
+randomBytes(48).toString("base64url");
+```
+
+Características:
+
+- 48 bytes de aleatoriedad criptográfica.
+- 384 bits de entropía.
+- 64 caracteres en Base64URL.
+- No contienen información del usuario.
+- No son JWT.
+
+El servidor calcula un hash SHA-256 y persiste únicamente dicho hash en PostgreSQL.
+
+### Configuración de la cookie
+
+| Propiedad | Configuración |
+|---|---|
+| Nombre | refreshToken |
+| HttpOnly | true |
+| Secure | true en producción |
+| SameSite | Strict |
+| Path | /api/auth |
+| Duración predeterminada | 7 días |
+
+El Refresh Token original se entrega exclusivamente mediante la cookie.
+
+En desarrollo se permite HTTP local. En producción se requiere HTTPS para el transporte de la cookie Secure.
+
+La ruta de la cookie limita su envío a /api/auth y sus subrutas.
+
+### Flujo de autenticación
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as Hospital API
+    participant DB as PostgreSQL
+
+    C->>A: POST /api/auth/login
+    A->>DB: Validar usuario y guardar hash A
+    A-->>C: Access Token + Cookie A
+
+    C->>A: Solicitud con Bearer JWT
+    A-->>C: Recurso autorizado
+
+    C->>A: POST /api/auth/refresh
+    A->>DB: Revocar A y persistir hash B
+    A-->>C: Nuevo Access Token + Cookie B
+
+    C->>A: POST /api/auth/logout
+    A->>DB: Revocar token B
+    A-->>C: 204 + eliminación de cookie
+```
+
+### Renovar una sesión
+
+```http
+POST /api/auth/refresh
+Cookie: refreshToken=REFRESH_TOKEN
+```
+
+El endpoint no requiere un Access Token vigente.
+
+Durante la renovación:
+
+1. Se valida el formato del Refresh Token.
+2. Se calcula su hash SHA-256.
+3. Se identifica la sesión y su propietario.
+4. Se bloquean los registros correspondientes mediante una transacción.
+5. Se comprueba el estado y vencimiento del token.
+6. Se comprueba que el usuario siga activo.
+7. Se revoca el Refresh Token anterior.
+8. Se genera y persiste un nuevo Refresh Token.
+9. Se emite un Access Token con el rol vigente.
+10. Se reemplaza la cookie del cliente.
+
+La revocación y la creación de la nueva sesión se realizan dentro de una transacción.
+
+La duración del nuevo Refresh Token se calcula nuevamente a partir del momento de su emisión.
+
+### Detección de reutilización
+
+Si un Refresh Token revocado vuelve a utilizarse:
+
+- La solicitud devuelve HTTP 401.
+- Se considera un posible compromiso de la sesión.
+- Se revocan preventivamente todas las sesiones renovables del usuario afectado.
+- Las sesiones de otros usuarios no se modifican.
+- El cliente debe volver a iniciar sesión para obtener una nueva sesión renovable.
+
+Los tokens revocados se conservan para permitir la detección de reutilización.
+
+La revocación preventiva se confirma antes de devolver el error de autenticación, evitando que un rollback deshaga esa medida.
+
+### Concurrencia
+
+Las operaciones sobre sesiones de un mismo usuario utilizan bloqueos transaccionales.
+
+Dos solicitudes simultáneas con el mismo Refresh Token no pueden renovar exitosamente ambas sesiones.
+
+El cliente debe evitar renovaciones concurrentes, ya que la reutilización puede provocar la revocación preventiva de todas sus sesiones.
+
+### Logout
+
+```http
+POST /api/auth/logout
+Cookie: refreshToken=REFRESH_TOKEN
+```
+
+Respuesta:
+
+```http
+204 No Content
+```
+
+El servidor revoca el Refresh Token recibido y elimina la cookie.
+
+El logout es idempotente.
+
+Los Access Tokens emitidos previamente pueden conservar su validez hasta su expiración, sujetos a los controles de autenticación existentes.
+
+### Estados de renovación
+
+| Situación | Resultado |
+|---|---|
+| Token válido | HTTP 200 y rotación |
+| Token inexistente | HTTP 401 |
+| Token malformado | HTTP 401 |
+| Token expirado | HTTP 401 |
+| Token revocado | HTTP 401 y revocación preventiva |
+| Usuario inexistente | HTTP 401 |
+| Usuario inactivo | HTTP 401 |
+| Rol actualizado | Nuevo JWT con el rol vigente |
+
+## 11. Seguridad OWASP
+
+El proyecto incorpora medidas relacionadas con OWASP API Security Top 10.
+
+### API1: Broken Object Level Authorization (BOLA)
+
+El rol DOCTOR solamente puede acceder a:
+
+- Sus propios turnos.
+- Pacientes relacionados con sus turnos.
+
+Las restricciones se aplican en consultas individuales, listados y búsquedas.
+
+Consultar un recurso ajeno puede devolver HTTP 404 para evitar revelar su existencia.
+
+Intentar filtrar explícitamente por otro médico devuelve HTTP 403.
+
+La paginación y sus totales respetan el alcance autorizado.
+
+### API2: Broken Authentication
+
+Medidas implementadas:
+
+- Contraseñas hasheadas mediante bcrypt.
+- Validación criptográfica de JWT.
+- Validación de expiración, issuer y audience.
+- Verificación del estado del usuario.
+- Verificación del rol vigente.
+- Respuestas uniformes de credenciales inválidas.
+- Rate limiting en autenticación.
+- Refresh Tokens de alta entropía.
+- Rotación y detección de reutilización.
+- Cookies HttpOnly.
+- Revocación de sesiones.
+
+### API3: Broken Object Property Level Authorization (BOPLA)
+
+Medidas implementadas:
+
+- DTOs con propiedades permitidas.
+- Rechazo de campos desconocidos.
+- Prevención de Mass Assignment.
+- Control explícito de propiedades de actualización.
+- Protección de role, isActive y passwordHash.
+- Protección de userId en médicos.
+- Protección de cancelledAt en turnos.
+- Exclusión de contraseñas y hashes en respuestas.
+
+### API4: Unrestricted Resource Consumption
+
+Medidas implementadas:
+
+- Límite de 100 KB para cuerpos JSON.
+- Paginación obligatoria de colecciones.
+- Límite máximo de 100 registros por página.
+- Validación de parámetros de paginación.
+- Restricción del desplazamiento máximo.
+- Rate limiting en endpoints de autenticación.
+
+| Endpoint | Límite por IP |
+|---|---|
+| Login | 10 solicitudes cada 15 minutos |
+| Refresh | 30 solicitudes cada 15 minutos |
+| Logout | 30 solicitudes cada 15 minutos |
+
+### API5: Broken Function Level Authorization
+
+Medidas implementadas:
+
+- Autorización basada en roles.
+- Protección de rutas administrativas.
+- Asignación de roles mediante endpoint específico.
+- Separación entre autenticación y autorización.
+- Restricciones sobre modificación y eliminación de la propia cuenta administrativa.
+
+### API8: Security Misconfiguration
+
+Medidas implementadas:
+
+- Cabeceras de seguridad mediante Helmet.
+- Content Security Policy.
+- Deshabilitación de X-Powered-By.
+- CORS con orígenes explícitos.
+- Prohibición de wildcard en CORS.
+- Validación de origen para endpoints de autenticación.
+- Configuración de cookies según el entorno.
+- Variables sensibles fuera del repositorio.
+- Manejo centralizado de errores.
+- Deshabilitación de validadores externos en Swagger.
+
+Estas medidas cubren riesgos relevantes para el alcance académico del proyecto. No constituyen una certificación de cumplimiento completo de OWASP ni una auditoría de seguridad de producción.
+
+## 12. Paginación
+
+Los listados de recursos y las búsquedas existentes utilizan paginación.
+
+### Parámetros
+
+| Parámetro | Predeterminado | Restricción |
+|---|---:|---|
+| page | 1 | Entero positivo |
+| limit | 20 | Entre 1 y 100 |
+| offset | Calculado internamente | Máximo 100000 |
+
+El desplazamiento se calcula mediante:
 
 ```text
-http://localhost:3000/api
+offset = (page - 1) * limit
 ```
+
+### Ejemplo
+
+```http
+GET /api/patients?page=1&limit=2
+Authorization: Bearer ACCESS_TOKEN
+```
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "firstName": "Ada",
+      "lastName": "Lovelace"
+    },
+    {
+      "id": 2,
+      "firstName": "Ana",
+      "lastName": "García"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 2,
+    "total": 10,
+    "totalPages": 5
+  }
+}
+```
+
+El contenido de data se muestra abreviado a efectos ilustrativos.
+
+### Recursos paginados
+
+- Users.
+- Patients.
+- Doctors.
+- Nurses.
+- Appointments.
+- Specialties.
+
+Los filtros y las restricciones de autorización se aplican antes de calcular los totales.
+
+Las páginas sin resultados devuelven un arreglo vacío.
+
+Los parámetros inválidos devuelven HTTP 400.
+
+## 13. Endpoints de la API
+
+URL base:
+
+http://localhost:3000/api
+
+Los recursos hospitalarios requieren autenticación mediante Bearer JWT y los permisos correspondientes.
 
 ### Health
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| GET | `/health` | Verificar el funcionamiento de la API |
+| GET | /health | Verificar funcionamiento |
 
-### Usuarios
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/users` | Listar usuarios |
-| GET | `/users/search?keywords=` | Buscar usuarios |
-| GET | `/users/:id` | Consultar usuario |
-| POST | `/users` | Crear usuario |
-| PATCH | `/users/:id` | Actualizar usuario |
-| DELETE | `/users/:id` | Eliminar usuario |
-| POST | `/auth/login` | Iniciar sesión |
-
-### Especialidades
+### Authentication
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| GET | `/specialties` | Listar especialidades |
-| GET | `/specialties/:id` | Consultar especialidad |
-| POST | `/specialties` | Registrar especialidad |
+| POST | /auth/login | Iniciar sesión |
+| GET | /auth/me | Consultar perfil autenticado |
+| POST | /auth/refresh | Renovar sesión |
+| POST | /auth/logout | Cerrar sesión |
 
-### Pacientes
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/patients` | Listar pacientes |
-| GET | `/patients/:id` | Consultar paciente |
-| POST | `/patients` | Crear paciente |
-| PATCH | `/patients/:id` | Actualizar paciente |
-| DELETE | `/patients/:id` | Eliminar paciente |
-
-### Médicos
+### Users
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| GET | `/doctors` | Listar médicos |
-| GET | `/doctors/:id` | Consultar médico |
-| POST | `/doctors` | Registrar médico |
+| GET | /users | Listar usuarios |
+| GET | /users/search | Buscar usuarios |
+| GET | /users/:id | Consultar usuario |
+| POST | /users | Crear usuario |
+| PATCH | /users/:id | Actualizar usuario |
+| PATCH | /users/:id/role | Asignar rol |
+| DELETE | /users/:id | Eliminar usuario |
 
-### Enfermeros
-
-| Método | Endpoint | Descripción |
-|---|---|---|
-| GET | `/nurses` | Listar enfermeros |
-| GET | `/nurses/:id` | Consultar enfermero |
-| POST | `/nurses` | Registrar enfermero |
-
-### Turnos médicos
+### Patients
 
 | Método | Endpoint | Descripción |
 |---|---|---|
-| GET | `/appointments` | Listar turnos |
-| GET | `/appointments/search` | Buscar y filtrar turnos |
-| GET | `/appointments/:id` | Consultar turno |
-| POST | `/appointments` | Crear turno |
-| PATCH | `/appointments/:id` | Actualizar estado del turno |
-| DELETE | `/appointments/:id` | Eliminar turno |
+| GET | /patients | Listar pacientes |
+| GET | /patients/search | Buscar pacientes |
+| GET | /patients/:id | Consultar paciente |
+| POST | /patients | Crear paciente |
+| PATCH | /patients/:id | Actualizar paciente |
+| DELETE | /patients/:id | Eliminar paciente |
 
-Para conocer los parámetros, esquemas y respuestas detalladas, consultar la documentación OpenAPI.
+### Doctors
 
-## 8. Ejemplos de solicitudes
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | /doctors | Listar médicos |
+| GET | /doctors/search | Buscar médicos |
+| GET | /doctors/:id | Consultar médico |
+| POST | /doctors | Crear médico |
+| PATCH | /doctors/:id | Actualizar médico |
+| DELETE | /doctors/:id | Eliminar médico |
+
+### Nurses
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | /nurses | Listar enfermeros |
+| GET | /nurses/search | Buscar enfermeros |
+| GET | /nurses/:id | Consultar enfermero |
+| POST | /nurses | Crear enfermero |
+| PATCH | /nurses/:id | Actualizar enfermero |
+| DELETE | /nurses/:id | Eliminar enfermero |
+
+### Specialties
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | /specialties | Listar especialidades |
+| GET | /specialties/:id | Consultar especialidad |
+
+### Appointments
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | /appointments | Listar turnos |
+| GET | /appointments/search | Buscar y filtrar turnos |
+| GET | /appointments/:id | Consultar turno |
+| POST | /appointments | Crear turno |
+| PATCH | /appointments/:id | Actualizar turno |
+| DELETE | /appointments/:id | Eliminar turno |
+
+Para consultar esquemas, parámetros y respuestas detalladas, utilizar Swagger UI.
+
+## 14. Ejemplos de solicitudes
 
 ### Crear un paciente
 
 ```http
 POST /api/patients
+Authorization: Bearer ACCESS_TOKEN
 Content-Type: application/json
 ```
 
@@ -507,12 +1120,13 @@ Content-Type: application/json
 }
 ```
 
-La API devuelve HTTP `201 Created` y los datos del paciente creado.
+Respuesta esperada: HTTP 201 Created.
 
 ### Registrar un médico
 
 ```http
 POST /api/doctors
+Authorization: Bearer ADMIN_ACCESS_TOKEN
 Content-Type: application/json
 ```
 
@@ -527,10 +1141,11 @@ Content-Type: application/json
 
 La especialidad debe existir previamente.
 
-### Crear un turno médico
+### Crear un turno
 
 ```http
 POST /api/appointments
+Authorization: Bearer ACCESS_TOKEN
 Content-Type: application/json
 ```
 
@@ -538,13 +1153,29 @@ Content-Type: application/json
 {
   "patientId": 1,
   "doctorId": 1,
-  "scheduledAt": "2026-12-10T14:30:00-03:00",
+  "scheduledAt": "2027-01-15T14:30:00-03:00",
   "durationMinutes": 30,
   "reason": "Control general"
 }
 ```
 
-El paciente y el médico deben existir.
+El paciente y el médico deben existir. Adaptar la fecha al momento de ejecución.
+
+### Buscar recursos
+
+```http
+GET /api/patients/search?keywords=Lovelace&page=1&limit=10
+```
+
+```http
+GET /api/doctors/search?keywords=House
+```
+
+```http
+GET /api/users/search?keywords=admin
+```
+
+Incluir la cabecera Authorization correspondiente.
 
 ### Buscar turnos
 
@@ -557,7 +1188,7 @@ GET /api/appointments/search?doctorId=1
 Por fecha:
 
 ```http
-GET /api/appointments/search?date=2026-12-10
+GET /api/appointments/search?date=2027-01-15
 ```
 
 Por documento:
@@ -572,18 +1203,21 @@ Por nombre del paciente:
 GET /api/appointments/search?patientName=Ada
 ```
 
-Con filtros combinados:
+Filtros combinados:
 
 ```http
-GET /api/appointments/search?doctorId=1&date=2026-12-10
+GET /api/appointments/search?doctorId=1&date=2027-01-15&page=1&limit=20
 ```
 
-Los filtros pueden combinarse para obtener resultados que cumplan todas las condiciones.
+Los filtros se combinan mediante condiciones AND.
+
+El filtro de fecha utiliza el día correspondiente en UTC.
 
 ### Cancelar un turno
 
 ```http
 PATCH /api/appointments/1
+Authorization: Bearer ACCESS_TOKEN
 Content-Type: application/json
 ```
 
@@ -593,82 +1227,112 @@ Content-Type: application/json
 }
 ```
 
-La API conserva el turno y registra la fecha de cancelación en `cancelledAt`.
+La API conserva el turno y registra automáticamente la fecha de cancelación en cancelledAt.
 
-Si el turno ya está cancelado, devuelve HTTP `409 Conflict`.
+Si el turno ya está cancelado, devuelve HTTP 409 Conflict.
 
-## 9. Manejo de errores
+## 15. Manejo de errores
 
-La aplicación utiliza un middleware centralizado para traducir errores de validación, negocio y base de datos en respuestas HTTP.
+La aplicación utiliza un middleware centralizado para traducir errores de validación, autenticación, autorización, negocio y base de datos en respuestas HTTP.
 
-### Ejemplo
+Ejemplo:
 
 ```json
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Validation failed",
+    "message": "Invalid request body",
     "details": []
   }
 }
 ```
 
-### Principales códigos de error
+### Principales códigos
 
 | HTTP | Código | Descripción |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Datos inválidos |
-| 400 | `INVALID_ID` | Identificador inválido |
-| 400 | `INVALID_JSON` | JSON mal formado |
-| 400 | `INVALID_REFERENCE` | Referencia inexistente |
-| 401 | `INVALID_CREDENTIALS` | Credenciales incorrectas |
-| 404 | `USER_NOT_FOUND` | Usuario inexistente |
-| 404 | `PATIENT_NOT_FOUND` | Paciente inexistente |
-| 404 | `ROUTE_NOT_FOUND` | Ruta inexistente |
-| 409 | `EMAIL_TAKEN` | Email duplicado |
-| 409 | `DOCUMENT_NUMBER_TAKEN` | Documento duplicado |
-| 409 | `LICENSE_NUMBER_TAKEN` | Matrícula duplicada |
-| 409 | `SPECIALTY_NAME_TAKEN` | Especialidad duplicada |
-| 409 | `DOCTOR_SLOT_TAKEN` | Horario médico ocupado |
-| 409 | `APPOINTMENT_ALREADY_CANCELLED` | Turno ya cancelado |
-| 409 | `PATIENT_HAS_APPOINTMENTS` | Paciente con turnos asociados |
-| 500 | `INTERNAL_ERROR` | Error interno inesperado |
+| 400 | VALIDATION_ERROR | Datos inválidos |
+| 400 | INVALID_ID | Identificador inválido |
+| 400 | INVALID_JSON | JSON mal formado |
+| 400 | INVALID_REFERENCE | Referencia inexistente |
+| 401 | INVALID_CREDENTIALS | Credenciales incorrectas |
+| 401 | UNAUTHENTICATED | Autenticación requerida o usuario inválido |
+| 401 | INVALID_TOKEN | Access Token inválido |
+| 401 | INVALID_REFRESH_TOKEN | Refresh Token inválido, expirado o revocado |
+| 403 | FORBIDDEN | Permisos insuficientes u origen no autorizado |
+| 403 | DOCTOR_NOT_LINKED | Usuario médico sin asociación |
+| 403 | SELF_ROLE_CHANGE_FORBIDDEN | Modificación del propio rol |
+| 403 | SELF_DELETE_FORBIDDEN | Eliminación de la propia cuenta |
+| 404 | USER_NOT_FOUND | Usuario inexistente |
+| 404 | PATIENT_NOT_FOUND | Paciente inexistente o fuera del alcance |
+| 404 | DOCTOR_NOT_FOUND | Médico inexistente |
+| 404 | NURSE_NOT_FOUND | Enfermero inexistente |
+| 404 | APPOINTMENT_NOT_FOUND | Turno inexistente o fuera del alcance |
+| 404 | SPECIALTY_NOT_FOUND | Especialidad inexistente |
+| 404 | ROUTE_NOT_FOUND | Ruta inexistente |
+| 409 | EMAIL_TAKEN | Email duplicado |
+| 409 | DOCUMENT_NUMBER_TAKEN | Documento duplicado |
+| 409 | LICENSE_NUMBER_TAKEN | Matrícula duplicada |
+| 409 | DOCTOR_SLOT_TAKEN | Horario médico ocupado |
+| 409 | APPOINTMENT_ALREADY_CANCELLED | Turno ya cancelado |
+| 409 | PATIENT_HAS_APPOINTMENTS | Paciente con turnos asociados |
+| 429 | TOO_MANY_REQUESTS | Límite de peticiones excedido |
+| 500 | INTERNAL_ERROR | Error interno inesperado |
 
-## 10. Documentación Swagger y OpenAPI
+Las solicitudes con un cuerpo superior al límite permitido devuelven HTTP 413.
 
-El proyecto incluye documentación de la API mediante OpenAPI.
+## 16. Swagger UI y OpenAPI
 
-### Swagger UI
+La documentación interactiva está disponible en:
 
-Con el servidor iniciado:
+- http://localhost:3000/api/docs
+- http://localhost:3000/docs
 
-```text
-http://localhost:3000/docs
-```
+Contrato OpenAPI:
 
-Desde Swagger UI se pueden:
-
-- Consultar endpoints.
-- Revisar parámetros.
-- Inspeccionar esquemas de datos.
-- Consultar códigos de respuesta.
-- Ejecutar solicitudes HTTP.
-
-### Archivo OpenAPI
-
-```text
 http://localhost:3000/openapi.yaml
+
+Archivo fuente:
+
+```text
+docs/openapi.yaml
 ```
 
-Este endpoint devuelve la especificación YAML de la API.
+### Utilizar Swagger
 
-Dependiendo del navegador, el archivo puede visualizarse directamente o descargarse. Ambos comportamientos son normales.
+1. Iniciar la API.
+2. Abrir Swagger UI.
+3. Ejecutar POST /api/auth/login.
+4. Copiar el Access Token recibido.
+5. Presionar Authorize.
+6. Pegar el token en bearerAuth, sin escribir el prefijo Bearer.
+7. Ejecutar los endpoints protegidos.
 
-## 11. Tests automatizados
+El navegador administra la cookie HttpOnly del Refresh Token.
 
-El proyecto cuenta con **41 tests automatizados**, desarrollados mediante `node:test` y Supertest.
+Después de una renovación, se debe actualizar manualmente el Access Token utilizado por Authorize.
 
-Las pruebas realizan solicitudes HTTP directamente sobre Express y verifican el comportamiento real de la API utilizando PostgreSQL.
+El logout elimina la cookie de renovación. Para quitar el JWT de Swagger también debe eliminarse la autorización almacenada en la interfaz.
+
+Swagger permite consultar:
+
+- Endpoints.
+- Parámetros.
+- Esquemas de entrada y salida.
+- Códigos de respuesta.
+- Autenticación Bearer.
+- Cookies de renovación.
+- Permisos por rol.
+- Restricciones BOLA.
+- Paginación.
+
+La autorización no se persiste automáticamente al recargar Swagger.
+
+## 17. Tests automatizados
+
+El proyecto cuenta con 160 tests automatizados desarrollados mediante node:test y Supertest.
+
+Las pruebas verifican el comportamiento de Express y su integración con PostgreSQL.
 
 ### Base de testing
 
@@ -678,13 +1342,11 @@ Se utiliza una base independiente:
 hospital_test
 ```
 
-La base de desarrollo continúa siendo:
+La base de desarrollo es:
 
 ```text
 nodepgdb
 ```
-
-Esta separación evita que los tests modifiquen los registros de desarrollo.
 
 ### Crear la base de testing
 
@@ -708,12 +1370,18 @@ Para salir:
 \q
 ```
 
-### Configurar `.env.test`
+Adaptar el nombre del contenedor si la configuración local es diferente.
 
-Crear un archivo `.env.test` en la raíz del proyecto:
+### Configurar .env.test
+
+Crear `.env.test` a partir de la configuración de referencia y adaptar:
 
 ```dotenv
 NODE_ENV=test
+PORT=3000
+
+CORS_ORIGIN=http://localhost:5173
+API_ORIGIN=http://localhost:3000
 
 DB_HOST=127.0.0.1
 DB_PORT=5433
@@ -721,20 +1389,28 @@ DB_NAME=hospital_test
 DB_USER=postgres
 DB_PASSWORD=TU_PASSWORD
 DB_LOGGING=false
+
+JWT_SECRET=REPLACE_WITH_A_DIFFERENT_RANDOM_SECRET
+JWT_EXPIRES_IN=15m
+JWT_ISSUER=hospital-api
+JWT_AUDIENCE=hospital-clients
+
+REFRESH_TOKEN_EXPIRES_IN_DAYS=7
+REFRESH_TOKEN_COOKIE_NAME=refreshToken
 ```
 
-Adaptar las credenciales y el puerto a la instancia de PostgreSQL utilizada.
+El secreto JWT de testing debe ser diferente al utilizado en desarrollo.
 
-**Importante:** este archivo debe estar incluido en `.gitignore`.
+Este archivo no debe versionarse.
 
 ### Protección de la base de testing
 
-Antes de modificar las tablas, la configuración comprueba:
+Antes de modificar tablas, el setup comprueba:
 
-1. Que `NODE_ENV` sea `test`.
-2. Que `DB_NAME` sea `hospital_test`.
-3. Que Sequelize esté configurado para `hospital_test`.
-4. Que PostgreSQL confirme que la base activa es `hospital_test`.
+1. NODE_ENV debe ser test.
+2. DB_NAME debe ser hospital_test.
+3. Sequelize debe apuntar a hospital_test.
+4. PostgreSQL debe confirmar que la base activa es hospital_test.
 
 La inicialización utiliza:
 
@@ -742,157 +1418,199 @@ La inicialización utiliza:
 sequelize.sync({ force: true });
 ```
 
-Por esta razón, los datos existentes en `hospital_test` se eliminan al preparar las pruebas.
+Entre pruebas se limpian las tablas y se restauran los datos necesarios.
 
-**Nunca ejecutar estos tests contra una base de desarrollo o producción.**
+Nunca ejecutar estas operaciones contra una base de desarrollo o producción.
 
-### Ejecutar los tests
+### Ejecutar la suite
 
 ```bash
 npm test
 ```
 
-El comando configurado en `package.json` es:
+El comando ejecutado es:
 
 ```bash
 node --env-file=.env.test --test --test-concurrency=1
 ```
 
-La opción `--test-concurrency=1` evita que diferentes archivos de prueba preparen simultáneamente la misma base.
+La concurrencia entre archivos se limita para evitar que diferentes suites modifiquen simultáneamente la misma base.
 
-### Organización de los tests
+### Ejecutar pruebas específicas
 
-```text
-tests/
-├── setup.js
-├── health.test.js
-├── patients.test.js
-├── doctors-nurses.test.js
-├── appointments.test.js
-└── users.test.js
+Refresh Token - utilidades:
+
+```bash
+node --env-file=.env.test --test tests/refresh-token.test.js
 ```
 
-El archivo `tests/setup.js` permite:
+Refresh Token - integración:
 
-- Validar la conexión a `hospital_test`.
-- Crear los tipos ENUM necesarios.
-- Sincronizar los modelos.
-- Limpiar registros entre pruebas.
-- Cerrar correctamente las conexiones.
-
-### Cobertura de pruebas
-
-| Módulo | Tests |
-|---|---:|
-| Health | 1 |
-| Patients | 11 |
-| Doctors y Nurses | 8 |
-| Appointments | 15 |
-| Users | 6 |
-| **Total** | **41** |
+```bash
+node --env-file=.env.test --test tests/refresh-auth.test.js
+```
 
 ### Escenarios verificados
 
-Los tests cubren:
+- Operaciones CRUD.
+- Validaciones de entrada.
+- Restricciones de unicidad.
+- Integridad referencial.
+- Filtros y búsquedas.
+- Cancelaciones de turnos.
+- Generación y validación de JWT.
+- Credenciales inválidas.
+- Tokens ausentes, alterados y expirados.
+- Autenticación y autorización por roles.
+- BOLA.
+- BOPLA y Mass Assignment.
+- Paginación.
+- Cabeceras HTTP de seguridad.
+- CORS.
+- Límites de solicitudes.
+- Generación y hashing de Refresh Tokens.
+- Persistencia de sesiones.
+- Rotación transaccional.
+- Detección de reutilización.
+- Revocación de sesiones.
+- Logout.
+- Aislamiento entre usuarios.
+- Renovaciones concurrentes.
 
-- Creación y consulta de entidades.
-- Validación de datos obligatorios.
-- Rechazo de campos desconocidos.
-- Validación de identificadores.
-- Documentos duplicados.
-- Emails duplicados.
-- Matrículas duplicadas.
-- Referencias inexistentes.
-- Relaciones entre pacientes, médicos y especialidades.
-- Restricciones de horarios médicos.
-- Filtros de búsqueda.
-- Ordenamiento por fecha.
-- Cancelación de turnos.
-- Prevención de cancelaciones duplicadas.
-- Eliminación de recursos.
-- Restricciones de integridad referencial.
-- Regresión de funcionalidades de usuarios.
-- Protección de contraseñas en respuestas.
-
-### Resultado verificado
+### Resultado final verificado
 
 ```text
-tests 41
-pass 41
+tests 160
+pass 160
 fail 0
-cancelled 0
 ```
 
 ### Repetibilidad
-
-Para comprobar que las pruebas no dependen de datos previos:
 
 ```bash
 npm test
 npm test
 ```
 
-Ambas ejecuciones deben finalizar correctamente.
+Las ejecuciones deben finalizar correctamente con la base de testing aislada.
 
-## 12. Pruebas con Postman
+## 18. Pruebas con Postman
 
-Además de los tests automatizados, la API fue validada con Postman Collection Runner.
+La API fue validada mediante Postman Collection Runner.
 
-### Resultado obtenido
+### Configuración
+
+1. Importar la colección Hospital API - Clase 9 definitiva.
+2. Importar el environment correspondiente.
+3. Configurar baseUrl con la dirección de la API.
+4. Configurar localmente las credenciales de demostración.
+5. Ejecutar el seed.
+6. Iniciar el backend.
+7. Habilitar el manejo de cookies.
+8. Ejecutar la colección completa, en orden, con una iteración.
+
+Las contraseñas, Access Tokens y Refresh Tokens no deben publicarse como valores reales de un environment compartido.
+
+### Organización de Appointments
+
+La carpeta Appointments debe conservar el siguiente orden:
+
+```text
+Appointments/
+├── 01 - Preparación/
+│   └── 01 - Crear turno (201)
+├── 02 - Seguridad BOLA y roles/
+└── 03 - CRUD y validaciones/
+```
+
+La creación del turno debe ejecutarse antes de las pruebas BOLA.
+
+La eliminación del turno debe ejecutarse después de las pruebas que necesitan consultarlo.
+
+Esta separación evita que Postman reorganice carpetas y peticiones de manera incompatible con sus dependencias.
+
+### Escenarios verificados
+
+- Health check.
+- CRUD de recursos hospitalarios.
+- Validaciones y conflictos.
+- Login y perfil autenticado.
+- Autenticación Bearer automática.
+- Autorización por roles.
+- Restricciones BOLA.
+- Protección BOPLA.
+- Paginación.
+- Refresh Token.
+- Rotación de tokens.
+- Detección de reutilización.
+- Logout.
+- Limpieza de registros de prueba.
+
+### Resultado final
 
 | Métrica | Resultado |
 |---|---:|
-| Requests ejecutadas | 75 |
-| Assertions aprobadas | 208 |
+| Requests ejecutadas | 130 |
+| Assertions aprobadas | 333 |
 | Assertions fallidas | 0 |
+| Errors | 0 |
 
-Las pruebas incluyeron:
+La colección genera datos de prueba dinámicos para reducir conflictos entre ejecuciones.
 
-- Operaciones CRUD.
-- Validaciones de entrada.
-- Manejo de errores HTTP.
-- Restricciones de integridad.
-- Conflictos de unicidad.
-- Relaciones entre entidades.
-- Búsquedas con filtros.
-- Cancelaciones de turnos.
+Ejecutar exclusivamente contra un entorno de desarrollo o testing destinado a estas pruebas.
 
-## 13. Scripts del proyecto
+### Evolución del testing
 
-Los scripts definidos en `package.json` son:
+| Métrica | Clase 8 | Clase 9 |
+|---|---:|---:|
+| Tests automatizados | 41 | 160 |
+| Requests de Postman | 75 | 130 |
+| Assertions de Postman | 208 | 333 |
+
+## 19. Scripts del proyecto
 
 | Comando | Descripción |
 |---|---|
-| `npm run dev` | Inicia el servidor con recarga automática |
-| `npm start` | Inicia el servidor sin recarga automática |
-| `npm run db:sync` | Sincroniza los modelos con PostgreSQL |
-| `npm run db:seed` | Carga las especialidades iniciales |
-| `npm run db:reset` | Recrea el esquema y carga los datos iniciales |
-| `npm test` | Ejecuta los 41 tests automatizados |
+| npm run dev | Iniciar el servidor con recarga automática |
+| npm start | Iniciar el servidor |
+| npm run db:sync | Sincronizar modelos y esquema |
+| npm run db:seed | Cargar datos iniciales |
+| npm run db:reset | Recrear tablas y cargar datos iniciales |
+| npm test | Ejecutar la suite automatizada |
 
-### Scripts de base de datos
+### Desarrollo
 
-**Sincronización:**
+```bash
+npm run dev
+```
+
+### Sincronización
 
 ```bash
 npm run db:sync
 ```
 
-**Carga inicial:**
+### Seed
 
 ```bash
 npm run db:seed
 ```
 
-**Reinicialización destructiva:**
+### Testing
+
+```bash
+npm test
+```
+
+### Reinicialización destructiva
 
 ```bash
 npm run db:reset
 ```
 
-El último comando utiliza `--force` y elimina los registros de las tablas sincronizadas.
+Este último comando elimina los datos de las tablas sincronizadas.
 
-## 14. Estructura del proyecto
+## 20. Estructura del proyecto
 
 ```text
 Hospital-API/
@@ -900,30 +1618,69 @@ Hospital-API/
 │   ├── app.js
 │   ├── server.js
 │   ├── config/
-│   │   └── database.js
-│   ├── models/
-│   │   ├── index.js
-│   │   ├── user.model.js
-│   │   ├── specialty.model.js
-│   │   ├── patient.model.js
-│   │   ├── doctor.model.js
-│   │   ├── nurse.model.js
-│   │   └── appointment.model.js
-│   ├── dtos/
+│   │   ├── database.js
+│   │   ├── doctor-schema.js
+│   │   ├── jwt.config.js
+│   │   ├── refresh-token.config.js
+│   │   └── user-schema.js
 │   ├── controllers/
-│   ├── middlewares/
+│   │   ├── appointment.controller.js
+│   │   ├── auth.controller.js
+│   │   ├── doctor.controller.js
+│   │   ├── nurse.controller.js
+│   │   ├── patient.controller.js
+│   │   ├── specialty.controller.js
+│   │   └── user.controller.js
+│   ├── dtos/
+│   │   ├── appointment.dto.js
+│   │   ├── auth.dto.js
+│   │   ├── doctor.dto.js
+│   │   ├── nurse.dto.js
+│   │   ├── patient.dto.js
+│   │   ├── specialty.dto.js
+│   │   └── user.dto.js
 │   ├── errors/
-│   └── routes/
+│   │   └── app-error.js
+│   ├── middlewares/
+│   │   ├── auth.middleware.js
+│   │   ├── error.middleware.js
+│   │   ├── not-found.middleware.js
+│   │   ├── require-role.middleware.js
+│   │   ├── validate-body.middleware.js
+│   │   ├── validate-id.middleware.js
+│   │   └── validate-query.middleware.js
+│   ├── models/
+│   │   ├── appointment.model.js
+│   │   ├── doctor.model.js
+│   │   ├── index.js
+│   │   ├── nurse.model.js
+│   │   ├── patient.model.js
+│   │   ├── refresh-token.model.js
+│   │   ├── specialty.model.js
+│   │   └── user.model.js
+│   ├── routes/
+│   │   ├── appointment.routes.js
+│   │   ├── auth.routes.js
+│   │   ├── doctor.routes.js
+│   │   ├── index.js
+│   │   ├── nurse.routes.js
+│   │   ├── patient.routes.js
+│   │   ├── specialty.routes.js
+│   │   └── user.routes.js
+│   ├── services/
+│   │   └── refresh-token.service.js
+│   └── utils/
+│       ├── doctor-scope.js
+│       ├── jwt.js
+│       ├── pagination.js
+│       └── refresh-token.js
+├── docs/
+│   └── openapi.yaml
 ├── scripts/
 │   ├── db-sync.js
 │   └── db-seed.js
 ├── tests/
-│   ├── setup.js
-│   ├── health.test.js
-│   ├── patients.test.js
-│   ├── doctors-nurses.test.js
-│   ├── appointments.test.js
-│   └── users.test.js
+│   └── ...
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
@@ -932,169 +1689,215 @@ Hospital-API/
 └── README.md
 ```
 
-Los archivos `.env` y `.env.test` se mantienen localmente y no deben incluirse en el repositorio.
+Los archivos locales `.env`, `.env.test`, node_modules y los datos persistidos de PostgreSQL no forman parte del repositorio.
 
-## 15. Seguridad y buenas prácticas
+## 21. Seguridad y limitaciones conocidas
 
-El proyecto incorpora distintas prácticas:
+El proyecto implementa las medidas de seguridad necesarias para su alcance académico.
 
-- Validación de entrada mediante Yup.
-- Separación de responsabilidades por capas.
-- Uso de DTOs para controlar los datos expuestos.
-- Hash de contraseñas mediante bcrypt.
-- Restricciones de unicidad en PostgreSQL.
-- Relaciones con integridad referencial.
-- Manejo centralizado de errores.
-- Validación de identificadores y referencias.
-- Aislamiento de la base de testing.
-- Variables sensibles fuera del control de versiones.
+Antes de utilizarlo en un entorno hospitalario real, se deben considerar las siguientes mejoras.
 
-### Consideración sobre los roles
+### Access Tokens y logout
 
-El proyecto incluye `ROLE_USER` y `ROLE_ADMIN` como parte del modelo de usuarios.
+El logout revoca los Refresh Tokens, pero los Access Tokens previamente emitidos pueden continuar siendo válidos hasta su vencimiento.
 
-La existencia de roles no implica, por sí sola, que se haya implementado un sistema completo de autenticación y autorización.
+Una invalidación inmediata requeriría mecanismos adicionales de revocación o administración de sesiones.
 
-El control integral de permisos y acceso a endpoints puede ampliarse en futuras versiones.
+### Administración de Refresh Tokens
 
-### Consideración sobre los turnos
+Los tokens revocados se conservan para detectar reutilizaciones.
 
-La restricción `UNIQUE (doctor_id, scheduled_at)` impide que un médico tenga dos turnos a la misma hora exacta.
+Una implementación de producción debería definir una política de retención y limpieza de tokens expirados, considerando el impacto sobre la detección de reutilización.
 
-No garantiza por sí sola la ausencia de intervalos superpuestos, por ejemplo, turnos de 30 minutos a las 14:00 y 14:15.
+### Duración de las sesiones
 
-Esta validación constituye una posible mejora futura.
+La renovación extiende la duración de la sesión mediante un nuevo Refresh Token.
 
-## 16. Problemas frecuentes
+No existe un límite absoluto de duración de una sesión renovada continuamente.
+
+### Rate limiting
+
+Los limitadores utilizan almacenamiento en memoria.
+
+Un despliegue distribuido requeriría almacenamiento compartido, configuración apropiada de proxies y límites adaptados a la infraestructura.
+
+### HTTPS y cookies
+
+En producción se requiere HTTPS.
+
+La configuración SameSite Strict está orientada a clientes del mismo sitio.
+
+Un frontend desplegado en un sitio diferente requeriría revisar la configuración de cookies, CORS y protección CSRF.
+
+### Asociación entre médicos y pacientes
+
+Actualmente, la relación de acceso se determina mediante los turnos asociados, incluyendo registros históricos o cancelados.
+
+En un sistema real, las reglas de acceso a información clínica deberían definirse con mayor precisión.
+
+### Horarios médicos
+
+La restricción de unicidad impide dos turnos exactamente a la misma hora para un médico.
+
+No detecta todos los solapamientos entre intervalos.
+
+### Evolución del esquema
+
+La sincronización mediante Sequelize y los scripts de preparación son adecuados para el entorno académico.
+
+En producción se recomienda utilizar migraciones versionadas, backups y procedimientos controlados de despliegue.
+
+### Información hospitalaria
+
+El proyecto no constituye un sistema clínico certificado ni garantiza por sí solo el cumplimiento de requisitos legales de protección de datos personales o sanitarios.
+
+Un entorno real requeriría auditoría, monitoreo, gestión de incidentes, cifrado, controles de privacidad y políticas de acceso específicas.
+
+## 22. Problemas frecuentes
 
 ### PostgreSQL no responde
 
-Verificar el estado del contenedor:
-
 ```bash
 docker compose ps
-```
-
-Iniciarlo si es necesario:
-
-```bash
 docker compose up -d --wait
 ```
 
-### Error de autenticación
+### Password authentication failed
 
-```text
-password authentication failed
-```
+Verificar que las credenciales de `.env` coincidan con PostgreSQL.
 
-Verificar que las credenciales de `.env` coincidan con las configuradas en PostgreSQL.
-
-Si el contenedor ya tenía un volumen inicializado, cambiar `DB_PASSWORD` en `.env` no modifica automáticamente la contraseña almacenada por PostgreSQL.
+Modificar DB_PASSWORD no cambia automáticamente las credenciales de una instancia previamente inicializada.
 
 ### Puerto ocupado
 
-```text
-port is already allocated
-```
+Comprobar si otro servicio está utilizando el puerto configurado.
 
-Verificar si otro servicio está utilizando el puerto configurado.
+### Base hospital_test inexistente
 
-### Base de testing inexistente
+Crear la base antes de ejecutar npm test.
 
-```text
-database "hospital_test" does not exist
-```
-
-Crear la base `hospital_test` antes de ejecutar `npm test`.
-
-### Tipo ENUM inexistente
-
-```text
-type "user_role" does not exist
-```
-
-O:
-
-```text
-type "appointment_status" does not exist
-```
-
-Verificar que el script de sincronización haya preparado los tipos ENUM antes de crear las tablas.
-
-### Tabla inexistente
-
-```text
-relation "patients" does not exist
-```
-
-Ejecutar:
+### ENUM o tabla inexistente
 
 ```bash
 npm run db:sync
 ```
 
-### Tests cancelados
+No utilizar db:reset como primera alternativa.
 
-```text
-test did not finish before its parent and was cancelled
-```
+### JWT inválido
 
-Revisar el error original del hook `before` o `beforeEach`.
+Verificar:
 
-Una falla al preparar la base puede provocar la cancelación de las pruebas dependientes.
+- Firma del token.
+- Expiración.
+- JWT_SECRET.
+- JWT_ISSUER.
+- JWT_AUDIENCE.
+- Estado actual del usuario.
+- Rol vigente.
+- Formato de la cabecera Authorization.
+
+### Refresh Token inválido
+
+Comprobar:
+
+- Existencia de la cookie.
+- Expiración de la sesión.
+- Revocación previa.
+- Configuración de SameSite y Secure.
+- Ausencia de solicitudes de renovación simultáneas.
+
+Si la sesión fue revocada, iniciar sesión nuevamente.
+
+### HTTP 429 Too Many Requests
+
+Se excedió el límite de solicitudes del endpoint.
+
+Respetar el tiempo indicado en Retry-After.
+
+En desarrollo, reiniciar el servidor también reinicia los limitadores almacenados en memoria.
 
 ### Swagger no carga
 
-Comprobar primero que la API responda:
+Comprobar primero:
 
-```text
 http://localhost:3000/api/health
-```
 
 Después acceder a:
 
-```text
-http://localhost:3000/docs
-```
+http://localhost:3000/api/docs
 
-### openapi.yaml se descarga
+Verificar que API_ORIGIN coincida con el origen utilizado.
 
-El navegador puede descargar el archivo YAML en lugar de mostrarlo directamente.
+### OpenAPI se descarga
 
-Esto es normal siempre que el archivo entregado contenga la especificación OpenAPI.
+Es normal que el navegador descargue el YAML en lugar de visualizarlo directamente.
 
-## 17. Verificación final
+### Tests cancelados
 
-Se verificó el funcionamiento del proyecto mediante:
+Revisar el error original de los hooks before o beforeEach.
 
-- Instalación de dependencias con npm.
-- Levantamiento de PostgreSQL mediante Docker Compose.
-- Sincronización de modelos con `npm run db:sync`.
-- Carga inicial de especialidades con `npm run db:seed`.
-- Inicio del servidor Express.
-- Consulta de `/api/health`.
-- Acceso a Swagger UI.
-- Entrega del archivo OpenAPI.
-- Ejecución de la colección de Postman con 208 assertions aprobadas.
-- Ejecución de la suite de 41 tests automatizados.
+Una falla al preparar la base puede cancelar las pruebas dependientes.
 
-## 18. Objetivo académico
+### Variables de Postman sin resolver
 
-Proyecto desarrollado como parte de **Full Stack Mentoring**, integrando los conocimientos adquiridos durante las Clases 7 y 8.
+Ejecutar la colección completa y verificar el orden de las solicitudes.
+
+Las peticiones que utilizan appointmentId deben ejecutarse después de la creación del turno y antes de su eliminación.
+
+La carpeta Appointments debe mantener los bloques Preparación, Seguridad BOLA y roles, y CRUD y validaciones.
+
+## 23. Verificación final
+
+| Funcionalidad | Estado |
+|---|---|
+| PostgreSQL mediante Docker Compose | Implementado |
+| Modelos y asociaciones | Implementado |
+| CRUD de recursos hospitalarios | Implementado |
+| Validaciones mediante DTOs | Implementado |
+| Manejo centralizado de errores | Implementado |
+| Autenticación JWT | Implementado |
+| Autorización RBAC | Implementado |
+| Protección BOLA | Implementado |
+| Protección BOPLA | Implementado |
+| Paginación | Implementado |
+| Helmet y CORS | Implementado |
+| Rate limiting | Implementado |
+| Refresh Tokens | Implementado |
+| Rotación transaccional | Implementado |
+| Detección de reutilización | Implementado |
+| Logout | Implementado |
+| Swagger UI | Verificado |
+| Tests automatizados | 160/160 aprobados |
+| Postman | 333/333 assertions aprobadas |
+
+## 24. Objetivo académico
+
+Proyecto desarrollado como parte de Full Stack Mentoring, integrando los conocimientos adquiridos durante las Clases 7, 8 y 9.
 
 Se aplicaron conceptos de:
 
 - Desarrollo de APIs REST.
 - Arquitectura por capas.
-- Persistencia de datos con PostgreSQL.
+- Persistencia con PostgreSQL.
 - Modelado de entidades y relaciones.
 - Sequelize como ORM.
 - Validación mediante DTOs.
 - Manejo de errores HTTP.
 - Integridad referencial.
+- Autenticación JWT.
+- Autorización basada en roles.
+- Seguridad OWASP.
+- Administración de sesiones.
+- Refresh Tokens y rotación transaccional.
 - Documentación OpenAPI.
-- Pruebas manuales con Postman.
+- Pruebas con Postman.
 - Testing automatizado con Node.js y Supertest.
 - Configuración de entornos reproducibles.
+- Control de versiones con Git.
 
-El resultado es una **API hospitalaria modular, documentada y probada**, preparada para incorporar nuevas funcionalidades en futuras etapas de desarrollo.
+El resultado es una API hospitalaria modular, documentada y probada, con autenticación, autorización y administración segura de sesiones dentro de su alcance académico.
+
+## 25. Licencia
+
+ISC.

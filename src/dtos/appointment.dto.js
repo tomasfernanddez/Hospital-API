@@ -1,7 +1,7 @@
 
 import * as yup from "yup";
 
-// Estados permitidos
+// Estados permitidos.
 const appointmentStatuses = [
   "SCHEDULED",
   "CANCELLED",
@@ -9,7 +9,7 @@ const appointmentStatuses = [
   "NO_SHOW",
 ];
 
-// Fecha y hora ISO 8601 con zona horaria
+// Fecha y hora ISO 8601 con zona horaria.
 const scheduledAtSchema = yup
   .string()
   .required()
@@ -17,8 +17,6 @@ const scheduledAtSchema = yup
     "valid-datetime",
     "scheduledAt must be a valid ISO 8601 timestamp with offset",
     (value) => {
-      // Permitir ausencia cuando el schema se usa
-      // como campo opcional en un PATCH.
       if (value === undefined) return true;
 
       return (
@@ -29,7 +27,7 @@ const scheduledAtSchema = yup
     },
   );
 
-// Campos compartidos
+// Campos compartidos.
 const appointmentFields = {
   doctorId: yup
     .number()
@@ -74,8 +72,10 @@ export const updateAppointmentDto = yup
   .object({
     doctorId: appointmentFields.doctorId.optional(),
     scheduledAt: appointmentFields.scheduledAt.optional(),
-    durationMinutes: appointmentFields.durationMinutes.optional(),
+    durationMinutes:
+      appointmentFields.durationMinutes.optional(),
     reason: appointmentFields.reason,
+
     status: yup
       .string()
       .oneOf(appointmentStatuses)
@@ -99,26 +99,28 @@ export const searchAppointmentDto = yup
       .optional(),
 
     date: yup
-        .string()
-        .matches(
-            /^\d{4}-\d{2}-\d{2}$/,
-            "Date must use YYYY-MM-DD",
-        )
-        .test(
-          "valid-date",
-          "Date must be a valid calendar date",
-          (value) => {
-            if (value === undefined) return true;
+      .string()
+      .matches(
+        /^\d{4}-\d{2}-\d{2}$/,
+        "Date must use YYYY-MM-DD",
+      )
+      .test(
+        "valid-date",
+        "Date must be a valid calendar date",
+        (value) => {
+          if (value === undefined) return true;
 
-            const date = new Date(`${value}T00:00:00Z`);
+          const date = new Date(
+            `${value}T00:00:00Z`,
+          );
 
-            return (
-              !Number.isNaN(date.getTime()) &&
-              date.toISOString().slice(0, 10) === value
-            );
-          },
-        )
-        .optional(),
+          return (
+            !Number.isNaN(date.getTime()) &&
+            date.toISOString().slice(0, 10) === value
+          );
+        },
+      )
+      .optional(),
 
     documentNumber: yup
       .string()
@@ -133,10 +135,28 @@ export const searchAppointmentDto = yup
       .trim()
       .min(2)
       .optional(),
+
+    // Parametros de paginacion.
+    // La validacion completa se realiza en getPagination().
+    page: yup
+      .string()
+      .matches(
+        /^[1-9]\d*$/,
+        "Page must be a positive integer",
+      )
+      .optional(),
+
+    limit: yup
+      .string()
+      .matches(
+        /^[1-9]\d*$/,
+        "Limit must be a positive integer",
+      )
+      .optional(),
   })
   .noUnknown(true);
 
-// DTO de salida
+// DTO de salida.
 export const toAppointmentResponse = (appointment) => ({
   id: appointment.id,
   scheduledAt: appointment.scheduledAt,
