@@ -1,4 +1,3 @@
-
 import {
   describe,
   it,
@@ -12,6 +11,7 @@ import request from "supertest";
 
 import { createApp } from "../src/app.js";
 import { Specialty } from "../src/models/index.js";
+import { withAdmin } from "./helpers/auth.js";
 
 import {
   setupTestDatabase,
@@ -31,9 +31,9 @@ let specialtyId;
 
 // Crea un recurso y exige que la API responda 201.
 async function createResource(path, body) {
-  const response = await request(app)
-    .post(path)
-    .send(body);
+  const response = await withAdmin(
+    request(app).post(path),
+  ).send(body);
 
   assert.equal(
     response.status,
@@ -135,8 +135,9 @@ describe("Appointments API", () => {
   it("GET /api/appointments/:id devuelve el turno", async () => {
     const created = await createAppointment();
 
-    const response = await request(app)
-      .get(`/api/appointments/${created.id}`);
+    const response = await withAdmin(
+      request(app).get(`/api/appointments/${created.id}`),
+    );
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.id, created.id);
@@ -147,17 +148,18 @@ describe("Appointments API", () => {
   it("POST rechaza un horario ocupado del mismo medico", async () => {
     await createAppointment();
 
-    const response = await request(app)
-      .post("/api/appointments")
-      .send({
-        patientId,
-        doctorId,
-        scheduledAt: DATE_1,
-        durationMinutes: 30,
-        reason: "Segundo turno",
-      });
+    const response = await withAdmin(
+      request(app).post("/api/appointments"),
+    ).send({
+      patientId,
+      doctorId,
+      scheduledAt: DATE_1,
+      durationMinutes: 30,
+      reason: "Segundo turno",
+    });
 
     assert.equal(response.status, 409);
+
     assert.equal(
       response.body.error.code,
       "DOCTOR_SLOT_TAKEN",
@@ -165,16 +167,17 @@ describe("Appointments API", () => {
   });
 
   it("POST rechaza un paciente inexistente", async () => {
-    const response = await request(app)
-      .post("/api/appointments")
-      .send({
-        patientId: 2147483647,
-        doctorId,
-        scheduledAt: DATE_1,
-        durationMinutes: 30,
-      });
+    const response = await withAdmin(
+      request(app).post("/api/appointments"),
+    ).send({
+      patientId: 2147483647,
+      doctorId,
+      scheduledAt: DATE_1,
+      durationMinutes: 30,
+    });
 
     assert.equal(response.status, 400);
+
     assert.equal(
       response.body.error.code,
       "INVALID_REFERENCE",
@@ -201,13 +204,15 @@ describe("Appointments API", () => {
       scheduledAt: DATE_3,
     });
 
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({ doctorId });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({ doctorId });
 
     assert.equal(response.status, 200);
 
-    const ids = response.body.data.map((item) => item.id);
+    const ids = response.body.data.map(
+      (item) => item.id,
+    );
 
     assert.deepEqual(
       ids.sort((a, b) => a - b),
@@ -224,9 +229,9 @@ describe("Appointments API", () => {
       scheduledAt: DATE_2,
     });
 
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({ date: "2026-12-10" });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({ date: "2026-12-10" });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 1);
@@ -243,9 +248,9 @@ describe("Appointments API", () => {
       scheduledAt: DATE_2,
     });
 
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({ documentNumber: "12345678" });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({ documentNumber: "12345678" });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 1);
@@ -262,9 +267,9 @@ describe("Appointments API", () => {
       scheduledAt: DATE_2,
     });
 
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({ patientName: "Ada" });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({ patientName: "Ada" });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 1);
@@ -281,14 +286,14 @@ describe("Appointments API", () => {
       scheduledAt: DATE_2,
     });
 
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({
-        doctorId,
-        date: "2026-12-10",
-        documentNumber: "12345678",
-        patientName: "Ada",
-      });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({
+      doctorId,
+      date: "2026-12-10",
+      documentNumber: "12345678",
+      patientName: "Ada",
+    });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 1);
@@ -296,11 +301,12 @@ describe("Appointments API", () => {
   });
 
   it("SEARCH rechaza doctorId invalido", async () => {
-    const response = await request(app)
-      .get("/api/appointments/search")
-      .query({ doctorId: "abc" });
+    const response = await withAdmin(
+      request(app).get("/api/appointments/search"),
+    ).query({ doctorId: "abc" });
 
     assert.equal(response.status, 400);
+
     assert.equal(
       response.body.error.code,
       "VALIDATION_ERROR",
@@ -314,17 +320,20 @@ describe("Appointments API", () => {
   it("PATCH cancela un turno y registra cancelledAt", async () => {
     const appointment = await createAppointment();
 
-    const response = await request(app)
-      .patch(`/api/appointments/${appointment.id}`)
-      .send({ status: "CANCELLED" });
+    const response = await withAdmin(
+      request(app).patch(`/api/appointments/${appointment.id}`),
+    ).send({
+      status: "CANCELLED",
+    });
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.status, "CANCELLED");
 
     assert.ok(response.body.data.cancelledAt);
 
-    const saved = await request(app)
-      .get(`/api/appointments/${appointment.id}`);
+    const saved = await withAdmin(
+      request(app).get(`/api/appointments/${appointment.id}`),
+    );
 
     assert.equal(saved.status, 200);
     assert.equal(saved.body.data.status, "CANCELLED");
@@ -334,15 +343,19 @@ describe("Appointments API", () => {
   it("PATCH rechaza cancelar dos veces el mismo turno", async () => {
     const appointment = await createAppointment();
 
-    const first = await request(app)
-      .patch(`/api/appointments/${appointment.id}`)
-      .send({ status: "CANCELLED" });
+    const first = await withAdmin(
+      request(app).patch(`/api/appointments/${appointment.id}`),
+    ).send({
+      status: "CANCELLED",
+    });
 
     assert.equal(first.status, 200);
 
-    const second = await request(app)
-      .patch(`/api/appointments/${appointment.id}`)
-      .send({ status: "CANCELLED" });
+    const second = await withAdmin(
+      request(app).patch(`/api/appointments/${appointment.id}`),
+    ).send({
+      status: "CANCELLED",
+    });
 
     assert.equal(second.status, 409);
 
@@ -361,14 +374,15 @@ describe("Appointments API", () => {
     await createAppointment({ scheduledAt: DATE_1 });
     await createAppointment({ scheduledAt: DATE_2 });
 
-    const response = await request(app)
-      .get("/api/appointments");
+    const response = await withAdmin(
+      request(app).get("/api/appointments"),
+    );
 
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 3);
 
-    const timestamps = response.body.data.map((item) =>
-      new Date(item.scheduledAt).getTime()
+    const timestamps = response.body.data.map(
+      (item) => new Date(item.scheduledAt).getTime(),
     );
 
     assert.deepEqual(
@@ -380,8 +394,9 @@ describe("Appointments API", () => {
   it("DELETE impide eliminar pacientes con turnos", async () => {
     await createAppointment();
 
-    const response = await request(app)
-      .delete(`/api/patients/${patientId}`);
+    const response = await withAdmin(
+      request(app).delete(`/api/patients/${patientId}`),
+    );
 
     assert.equal(response.status, 409);
 
@@ -394,14 +409,16 @@ describe("Appointments API", () => {
   it("DELETE elimina un turno y luego devuelve 404", async () => {
     const appointment = await createAppointment();
 
-    const deleted = await request(app)
-      .delete(`/api/appointments/${appointment.id}`);
+    const deleted = await withAdmin(
+      request(app).delete(`/api/appointments/${appointment.id}`),
+    );
 
     assert.equal(deleted.status, 204);
     assert.equal(deleted.text, "");
 
-    const response = await request(app)
-      .get(`/api/appointments/${appointment.id}`);
+    const response = await withAdmin(
+      request(app).get(`/api/appointments/${appointment.id}`),
+    );
 
     assert.equal(response.status, 404);
   });

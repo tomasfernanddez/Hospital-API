@@ -1,10 +1,17 @@
 
 import assert from "node:assert/strict";
 
-import { sequelize } from "../src/models/index.js";
+import {
+  sequelize,
+  User,
+} from "../src/models/index.js";
 
-// Verificar que estamos trabajando exclusivamente
-// con la base hospital_test.
+import { prepareUserSchema } from "../src/config/user-schema.js";
+
+// ==========================================
+// VERIFICACION DE BASE DE DATOS
+// ==========================================
+
 export async function verifyTestDatabase() {
   assert.equal(
     process.env.NODE_ENV,
@@ -35,25 +42,12 @@ export async function verifyTestDatabase() {
   );
 }
 
-// Crear los ENUM nativos que utilizan
-// los modelos User y Appointment.
+// ==========================================
+// PREPARACION DE ENUMS
+// ==========================================
+
 async function createTestEnums() {
-  await sequelize.query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1
-        FROM pg_type
-        WHERE typname = 'user_role'
-      ) THEN
-        CREATE TYPE user_role AS ENUM (
-          'ROLE_USER',
-          'ROLE_ADMIN'
-        );
-      END IF;
-    END
-    $$;
-  `);
+  await prepareUserSchema(sequelize);
 
   await sequelize.query(`
     DO $$
@@ -75,12 +69,31 @@ async function createTestEnums() {
   `);
 }
 
-// Preparar el esquema desde cero.
+// ==========================================
+// ADMINISTRADOR DE TESTING
+// ==========================================
+
+async function createTestAdmin() {
+  const admin = await User.create({
+    name: "Test Administrator",
+    email: "test.admin@example.com",
+    passwordHash:
+      "$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.",
+    role: "ADMIN",
+    isActive: true,
+  });
+
+  assert.equal(Number(admin.id), 1);
+
+  return admin;
+}
+
+// ==========================================
+// INICIALIZACION
+// ==========================================
+
 export async function setupTestDatabase() {
   await verifyTestDatabase();
-
-  // Los tipos deben existir antes
-  // de crear las tablas que los usan.
   await createTestEnums();
 
   await sequelize.sync({
@@ -92,12 +105,16 @@ export async function setupTestDatabase() {
   );
 }
 
-// Limpiar todos los registros entre pruebas.
+// ==========================================
+// LIMPIEZA ENTRE TESTS
+// ==========================================
+
 export async function cleanTestDatabase() {
   await verifyTestDatabase();
 
   await sequelize.query(`
     TRUNCATE TABLE
+      refresh_tokens,
       appointments,
       doctors,
       patients,
@@ -106,9 +123,15 @@ export async function cleanTestDatabase() {
       users
     RESTART IDENTITY CASCADE;
   `);
+
+  // Restaurar el administrador de testing.
+  await createTestAdmin();
 }
 
-// Cerrar las conexiones.
+// ==========================================
+// CIERRE DE CONEXION
+// ==========================================
+
 export async function closeTestDatabase() {
   await sequelize.close();
 }

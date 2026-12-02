@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -9,6 +8,11 @@ import {
   updateAppointment,
   deleteAppointment,
 } from "../controllers/appointment.controller.js";
+
+import {
+  authenticate,
+  authorize,
+} from "../middlewares/auth.middleware.js";
 
 import { validateBody } from "../middlewares/validate-body.middleware.js";
 import { validateId } from "../middlewares/validate-id.middleware.js";
@@ -22,41 +26,69 @@ import {
 
 export const appointmentRouter = Router();
 
-// Buscar turnos con filtros combinables
+// ==========================================
+// AUTENTICACION
+// ==========================================
+
+// Todas las rutas requieren JWT valido.
+appointmentRouter.use(authenticate);
+
+// ==========================================
+// CONSULTAS
+// ==========================================
+
+// Buscar turnos: todos los roles.
 appointmentRouter.get(
   "/search",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
   validateQuery(searchAppointmentDto),
   searchAppointments,
 );
 
-// Listar todos los turnos
-appointmentRouter.get("/", listAppointments);
+// Listar turnos: todos los roles.
+appointmentRouter.get(
+  "/",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  listAppointments,
+);
 
-// Obtener un turno por ID
+// Obtener turno por ID: todos los roles.
 appointmentRouter.get(
   "/:id",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
   validateId("Appointment"),
   getAppointmentById,
 );
 
-// Crear un turno
+// ==========================================
+// CREACION Y MODIFICACION
+// ==========================================
+
+// Crear turno: ADMIN y RECEPTIONIST.
 appointmentRouter.post(
   "/",
+  authorize("ADMIN", "RECEPTIONIST"),
   validateBody(createAppointmentDto),
   createAppointment,
 );
 
-// Actualizar o cancelar un turno
+// Actualizar o cancelar turno: ADMIN y RECEPTIONIST.
 appointmentRouter.patch(
   "/:id",
+  authorize("ADMIN", "RECEPTIONIST"),
   validateId("Appointment"),
   validateBody(updateAppointmentDto),
   updateAppointment,
 );
 
-// Eliminar un turno
+// ==========================================
+// ELIMINACION
+// ==========================================
+
+// Eliminar turno: solamente ADMIN.
 appointmentRouter.delete(
   "/:id",
+  authorize("ADMIN"),
   validateId("Appointment"),
   deleteAppointment,
 );

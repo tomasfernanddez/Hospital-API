@@ -8,7 +8,12 @@ import { Doctor, Specialty } from "../models/index.js";
 import { AppError } from "../errors/app-error.js";
 import { toDoctorResponse } from "../dtos/doctor.dto.js";
 
-// Configuracion para incluir la especialidad
+import {
+  getPagination,
+  toPaginationResponse,
+} from "../utils/pagination.js";
+
+// Configuracion para incluir la especialidad.
 const withSpecialty = {
   model: Specialty,
   as: "specialty",
@@ -16,33 +21,55 @@ const withSpecialty = {
 
 // GET /api/doctors
 export const listDoctors = async (req, res) => {
-  const doctors = await Doctor.findAll({
+  const pagination = getPagination(req.query);
+
+  const { count, rows } = await Doctor.findAndCountAll({
     include: withSpecialty,
     order: [["id", "ASC"]],
+    limit: pagination.limit,
+    offset: pagination.offset,
+    distinct: true,
   });
 
   res.json({
-    data: doctors.map(toDoctorResponse),
+    data: rows.map(toDoctorResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
-// GET /api/doctors/search?keywords=house
+// GET /api/doctors/search
 export const searchDoctors = async (req, res) => {
-  const keywords = String(req.query.keywords ?? "").trim();
+  const pagination = getPagination(req.query);
 
-  const doctors = await Doctor.findAll({
+  const keywords = String(
+    req.query.keywords ?? "",
+  ).trim();
+
+  const { count, rows } = await Doctor.findAndCountAll({
     where: {
       [Op.or]: [
-        { firstName: { [Op.iLike]: `%${keywords}%` } },
-        { lastName: { [Op.iLike]: `%${keywords}%` } },
+        {
+          firstName: {
+            [Op.iLike]: `%${keywords}%`,
+          },
+        },
+        {
+          lastName: {
+            [Op.iLike]: `%${keywords}%`,
+          },
+        },
       ],
     },
     include: withSpecialty,
     order: [["id", "ASC"]],
+    limit: pagination.limit,
+    offset: pagination.offset,
+    distinct: true,
   });
 
   res.json({
-    data: doctors.map(toDoctorResponse),
+    data: rows.map(toDoctorResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
@@ -68,7 +95,6 @@ export const getDoctorById = async (req, res) => {
 export const createDoctor = async (req, res) => {
   const doctor = await Doctor.create(req.dto);
 
-  // Cargar la especialidad asociada
   await doctor.reload({
     include: withSpecialty,
   });
@@ -94,7 +120,6 @@ export const updateDoctor = async (req, res) => {
 
   await doctor.update(req.dto);
 
-  // Recargar para incluir la especialidad actualizada
   await doctor.reload({
     include: withSpecialty,
   });

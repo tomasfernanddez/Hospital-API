@@ -1,10 +1,16 @@
 
 import { sequelize } from "../src/models/index.js";
 
+import {
+  prepareUserSchema,
+} from "../src/config/user-schema.js";
+
+import {
+  prepareDoctorSchema,
+} from "../src/config/doctor-schema.js";
+
 const force = process.argv.includes("--force");
 
-// Evitar ejecutar una sincronización destructiva
-// sobre una base que no sea de desarrollo.
 if (force) {
   if (process.env.NODE_ENV === "production") {
     console.error(
@@ -20,29 +26,10 @@ if (force) {
 }
 
 try {
-  // -----------------------------------------
-  // ENUM DE ROLES DE USUARIO
-  // -----------------------------------------
-  await sequelize.query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1
-        FROM pg_type
-        WHERE typname = 'user_role'
-      ) THEN
-        CREATE TYPE user_role AS ENUM (
-          'ROLE_USER',
-          'ROLE_ADMIN'
-        );
-      END IF;
-    END
-    $$;
-  `);
+  // Preparar el esquema de usuarios.
+  await prepareUserSchema(sequelize);
 
-  // -----------------------------------------
-  // ENUM DE ESTADOS DE TURNOS
-  // -----------------------------------------
+  // Preparar el ENUM de estados de turnos.
   await sequelize.query(`
     DO $$
     BEGIN
@@ -62,18 +49,16 @@ try {
     $$;
   `);
 
-  // -----------------------------------------
-  // SINCRONIZACION DE LOS MODELOS
-  // -----------------------------------------
-  await sequelize.sync({
-    force,
-  });
+  // Crear las tablas que todavia no existen.
+  await sequelize.sync({ force });
+
+  // Actualizar la relacion User - Doctor.
+  await prepareDoctorSchema(sequelize);
 
   console.log("Schema synchronized");
 } catch (error) {
   console.error("Unable to synchronize the schema");
   console.error(error);
-
   process.exitCode = 1;
 } finally {
   await sequelize.close();

@@ -1,43 +1,127 @@
 
-import { Op, ForeignKeyConstraintError } from "sequelize";
+import {
+  Op,
+  ForeignKeyConstraintError,
+} from "sequelize";
 
-import { Patient } from "../models/index.js";
+import {
+  Patient,
+  Appointment,
+} from "../models/index.js";
+
 import { AppError } from "../errors/app-error.js";
 import { toPatientResponse } from "../dtos/patient.dto.js";
 
+import {
+  getDoctorScope,
+} from "../utils/doctor-scope.js";
+
+import {
+  getPagination,
+  toPaginationResponse,
+} from "../utils/pagination.js";
+
+// ==========================================
+// CONTROL DE ACCESO - BOLA
+// ==========================================
+
+async function getPatientScope(req) {
+  const doctorId = await getDoctorScope(req.auth);
+
+  // ADMIN y RECEPTIONIST tienen acceso general.
+  if (doctorId === null) {
+    return {};
+  }
+
+  // DOCTOR solamente puede consultar pacientes
+  // vinculados a sus propios turnos.
+  return {
+    include: [
+      {
+        model: Appointment,
+        as: "appointments",
+        attributes: [],
+        required: true,
+        where: {
+          doctorId,
+        },
+      },
+    ],
+  };
+}
+
+// ==========================================
+// CONSULTAS
+// ==========================================
+
 // GET /api/patients
 export const listPatients = async (req, res) => {
-  const patients = await Patient.findAll({
+  const pagination = getPagination(req.query);
+  const scope = await getPatientScope(req);
+
+  const { count, rows } = await Patient.findAndCountAll({
+    ...scope,
     order: [["id", "ASC"]],
+    limit: pagination.limit,
+    offset: pagination.offset,
+    distinct: true,
   });
 
   res.json({
-    data: patients.map(toPatientResponse),
+    data: rows.map(toPatientResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
-// GET /api/patients/search?keywords=ada
+// GET /api/patients/search
 export const searchPatients = async (req, res) => {
-  const keywords = String(req.query.keywords ?? "").trim();
+  const pagination = getPagination(req.query);
 
-  const patients = await Patient.findAll({
+  const keywords = String(
+    req.query.keywords ?? "",
+  ).trim();
+
+  const scope = await getPatientScope(req);
+
+  const { count, rows } = await Patient.findAndCountAll({
+    ...scope,
     where: {
       [Op.or]: [
-        { firstName: { [Op.iLike]: `%${keywords}%` } },
-        { lastName: { [Op.iLike]: `%${keywords}%` } },
+        {
+          firstName: {
+            [Op.iLike]: `%${keywords}%`,
+          },
+        },
+        {
+          lastName: {
+            [Op.iLike]: `%${keywords}%`,
+          },
+        },
       ],
     },
     order: [["id", "ASC"]],
+    limit: pagination.limit,
+    offset: pagination.offset,
+    distinct: true,
   });
 
   res.json({
-    data: patients.map(toPatientResponse),
+    data: rows.map(toPatientResponse),
+    pagination: toPaginationResponse(count, pagination),
   });
 };
 
 // GET /api/patients/:id
 export const getPatientById = async (req, res) => {
-  const patient = await Patient.findByPk(req.resourceId);
+  const scope = await getPatientScope(req);
+
+  const patient = await Patient.findOne({
+    ...scope,
+    where: {
+      id: req.resourceId,
+    },
+    subQuery: false,
+  });
 
   if (!patient) {
     throw new AppError("Patient not found", {
@@ -51,6 +135,10 @@ export const getPatientById = async (req, res) => {
   });
 };
 
+// ==========================================
+// CREACION
+// ==========================================
+
 // POST /api/patients
 export const createPatient = async (req, res) => {
   const patient = await Patient.create(req.dto);
@@ -63,9 +151,15 @@ export const createPatient = async (req, res) => {
     });
 };
 
+// ==========================================
+// ACTUALIZACION
+// ==========================================
+
 // PATCH /api/patients/:id
 export const updatePatient = async (req, res) => {
-  const patient = await Patient.findByPk(req.resourceId);
+  const patient = await Patient.findByPk(
+    req.resourceId,
+  );
 
   if (!patient) {
     throw new AppError("Patient not found", {
@@ -81,9 +175,15 @@ export const updatePatient = async (req, res) => {
   });
 };
 
+// ==========================================
+// ELIMINACION
+// ==========================================
+
 // DELETE /api/patients/:id
 export const deletePatient = async (req, res) => {
-  const patient = await Patient.findByPk(req.resourceId);
+  const patient = await Patient.findByPk(
+    req.resourceId,
+  );
 
   if (!patient) {
     throw new AppError("Patient not found", {

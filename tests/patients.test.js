@@ -1,4 +1,3 @@
-
 import {
   describe,
   it,
@@ -11,6 +10,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 
 import { createApp } from "../src/app.js";
+import { withAdmin } from "./helpers/auth.js";
 
 import {
   setupTestDatabase,
@@ -41,9 +41,9 @@ describe("Patients API", () => {
   });
 
   it("POST /api/patients crea un paciente", async () => {
-    const response = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const response = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     assert.equal(response.status, 201);
     assert.ok(response.body.data.id);
@@ -58,7 +58,6 @@ describe("Patients API", () => {
       `/api/patients/${response.body.data.id}`,
     );
 
-    // El DTO no debe exponer campos internos.
     assert.equal(
       response.body.data.createdAt,
       undefined,
@@ -71,13 +70,13 @@ describe("Patients API", () => {
   });
 
   it("POST /api/patients rechaza documentos duplicados", async () => {
-    await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
-    const response = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const response = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     assert.equal(response.status, 409);
 
@@ -88,11 +87,11 @@ describe("Patients API", () => {
   });
 
   it("POST /api/patients rechaza un body incompleto", async () => {
-    const response = await request(app)
-      .post("/api/patients")
-      .send({
-        firstName: "Ada",
-      });
+    const response = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send({
+      firstName: "Ada",
+    });
 
     assert.equal(response.status, 400);
 
@@ -107,16 +106,17 @@ describe("Patients API", () => {
   });
 
   it("GET /api/patients/:id devuelve un paciente existente", async () => {
-    const created = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const created = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     assert.equal(created.status, 201);
 
     const patientId = created.body.data.id;
 
-    const response = await request(app)
-      .get(`/api/patients/${patientId}`);
+    const response = await withAdmin(
+      request(app).get(`/api/patients/${patientId}`),
+    );
 
     assert.equal(response.status, 200);
 
@@ -132,8 +132,9 @@ describe("Patients API", () => {
   });
 
   it("GET /api/patients/:id devuelve 404 si no existe", async () => {
-    const response = await request(app)
-      .get("/api/patients/2147483647");
+    const response = await withAdmin(
+      request(app).get("/api/patients/2147483647"),
+    );
 
     assert.equal(response.status, 404);
 
@@ -143,14 +144,13 @@ describe("Patients API", () => {
     );
   });
 
-
   it("POST /api/patients rechaza campos desconocidos", async () => {
-    const response = await request(app)
-      .post("/api/patients")
-      .send({
-        ...validPatient,
-        unexpectedField: "valor",
-      });
+    const response = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send({
+      ...validPatient,
+      unexpectedField: "valor",
+    });
 
     assert.equal(response.status, 400);
 
@@ -161,21 +161,22 @@ describe("Patients API", () => {
   });
 
   it("GET /api/patients devuelve pacientes ordenados por ID", async () => {
-    await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
-    await request(app)
-      .post("/api/patients")
-      .send({
-        ...validPatient,
-        firstName: "Alan",
-        lastName: "Turing",
-        documentNumber: "87654321",
-      });
+    await withAdmin(
+      request(app).post("/api/patients"),
+    ).send({
+      ...validPatient,
+      firstName: "Alan",
+      lastName: "Turing",
+      documentNumber: "87654321",
+    });
 
-    const response = await request(app)
-      .get("/api/patients");
+    const response = await withAdmin(
+      request(app).get("/api/patients"),
+    );
 
     assert.equal(response.status, 200);
     assert.ok(Array.isArray(response.body.data));
@@ -192,8 +193,9 @@ describe("Patients API", () => {
   });
 
   it("GET /api/patients/abc rechaza un ID invalido", async () => {
-    const response = await request(app)
-      .get("/api/patients/abc");
+    const response = await withAdmin(
+      request(app).get("/api/patients/abc"),
+    );
 
     assert.equal(response.status, 400);
 
@@ -204,17 +206,17 @@ describe("Patients API", () => {
   });
 
   it("PATCH /api/patients/:id actualiza parcialmente", async () => {
-    const created = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const created = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     const patientId = created.body.data.id;
 
-    const response = await request(app)
-      .patch(`/api/patients/${patientId}`)
-      .send({
-        lastName: "Lovelace-Test",
-      });
+    const response = await withAdmin(
+      request(app).patch(`/api/patients/${patientId}`),
+    ).send({
+      lastName: "Lovelace-Test",
+    });
 
     assert.equal(response.status, 200);
 
@@ -240,15 +242,15 @@ describe("Patients API", () => {
   });
 
   it("PATCH /api/patients/:id rechaza un body vacio", async () => {
-    const created = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const created = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     const patientId = created.body.data.id;
 
-    const response = await request(app)
-      .patch(`/api/patients/${patientId}`)
-      .send({});
+    const response = await withAdmin(
+      request(app).patch(`/api/patients/${patientId}`),
+    ).send({});
 
     assert.equal(response.status, 400);
 
@@ -259,20 +261,22 @@ describe("Patients API", () => {
   });
 
   it("DELETE /api/patients/:id elimina el paciente", async () => {
-    const created = await request(app)
-      .post("/api/patients")
-      .send(validPatient);
+    const created = await withAdmin(
+      request(app).post("/api/patients"),
+    ).send(validPatient);
 
     const patientId = created.body.data.id;
 
-    const deleted = await request(app)
-      .delete(`/api/patients/${patientId}`);
+    const deleted = await withAdmin(
+      request(app).delete(`/api/patients/${patientId}`),
+    );
 
     assert.equal(deleted.status, 204);
     assert.equal(deleted.text, "");
 
-    const response = await request(app)
-      .get(`/api/patients/${patientId}`);
+    const response = await withAdmin(
+      request(app).get(`/api/patients/${patientId}`),
+    );
 
     assert.equal(response.status, 404);
 

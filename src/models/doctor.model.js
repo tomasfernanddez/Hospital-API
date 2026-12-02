@@ -54,6 +54,20 @@ Doctor.init(
         key: "id",
       },
     },
+
+    // Cuenta de usuario asociada al medico.
+    userId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      unique: true,
+      field: "user_id",
+      references: {
+        model: "users",
+        key: "id",
+      },
+      onDelete: "SET NULL",
+      onUpdate: "CASCADE",
+    },
   },
   {
     sequelize,

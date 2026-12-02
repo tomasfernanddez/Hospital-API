@@ -1,7 +1,8 @@
-
 import { Router } from "express";
 
 import * as controller from "../controllers/patient.controller.js";
+
+import { authenticate, authorize } from "../middlewares/auth.middleware.js";
 
 import { validateBody } from "../middlewares/validate-body.middleware.js";
 import { validateId } from "../middlewares/validate-id.middleware.js";
@@ -13,37 +14,68 @@ import {
 
 export const patientRouter = Router();
 
-// Buscar pacientes
-patientRouter.get("/search", controller.searchPatients);
+// ==========================================
+// AUTENTICACION
+// ==========================================
 
-// Listar todos los pacientes
-patientRouter.get("/", controller.listPatients);
+// Todas las rutas de pacientes requieren JWT válido.
+patientRouter.use(authenticate);
 
-// Obtener un paciente por ID
+// ==========================================
+// CONSULTAS
+// ==========================================
+
+// Buscar pacientes: todos los roles.
+patientRouter.get(
+  "/search",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  controller.searchPatients,
+);
+
+// Listar pacientes: todos los roles.
+patientRouter.get(
+  "/",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
+  controller.listPatients,
+);
+
+// Obtener paciente por ID: todos los roles.
 patientRouter.get(
   "/:id",
+  authorize("ADMIN", "DOCTOR", "RECEPTIONIST"),
   validateId("Patient"),
   controller.getPatientById,
 );
 
-// Crear un paciente
+// ==========================================
+// CREACION Y MODIFICACION
+// ==========================================
+
+// Crear paciente: ADMIN y RECEPTIONIST.
 patientRouter.post(
   "/",
+  authorize("ADMIN", "RECEPTIONIST"),
   validateBody(createPatientDto),
   controller.createPatient,
 );
 
-// Actualizar un paciente
+// Actualizar paciente: ADMIN y RECEPTIONIST.
 patientRouter.patch(
   "/:id",
+  authorize("ADMIN", "RECEPTIONIST"),
   validateId("Patient"),
   validateBody(updatePatientDto),
   controller.updatePatient,
 );
 
-// Eliminar un paciente
+// ==========================================
+// ELIMINACION
+// ==========================================
+
+// Eliminar paciente: solamente ADMIN.
 patientRouter.delete(
   "/:id",
+  authorize("ADMIN"),
   validateId("Patient"),
   controller.deletePatient,
 );

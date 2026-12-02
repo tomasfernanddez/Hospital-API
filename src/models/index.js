@@ -7,8 +7,65 @@ import { Patient } from "./patient.model.js";
 import { Doctor } from "./doctor.model.js";
 import { Nurse } from "./nurse.model.js";
 import { Appointment } from "./appointment.model.js";
+import { RefreshToken } from "./refresh-token.model.js";
 
-// Una especialidad tiene muchos médicos.
+// ==========================================
+// USERS - REFRESH TOKENS
+// ==========================================
+
+// Un usuario puede tener multiples sesiones.
+User.hasMany(RefreshToken, {
+  foreignKey: {
+    name: "userId",
+    allowNull: false,
+  },
+  as: "refreshTokens",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+// Cada refresh token pertenece a un usuario.
+RefreshToken.belongsTo(User, {
+  foreignKey: {
+    name: "userId",
+    allowNull: false,
+  },
+  as: "user",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+// ==========================================
+// USERS - DOCTORS
+// ==========================================
+
+// Un usuario puede estar asociado a un medico.
+User.hasOne(Doctor, {
+  foreignKey: {
+    name: "userId",
+    allowNull: true,
+  },
+  as: "doctor",
+  onDelete: "SET NULL",
+  onUpdate: "CASCADE",
+});
+
+// Un medico puede tener una cuenta de usuario.
+Doctor.belongsTo(User, {
+  foreignKey: {
+    name: "userId",
+    allowNull: true,
+  },
+  as: "user",
+  onDelete: "SET NULL",
+  onUpdate: "CASCADE",
+});
+
+// ==========================================
+// SPECIALTIES - DOCTORS
+// ==========================================
+
+// Una especialidad tiene muchos medicos.
 Specialty.hasMany(Doctor, {
   foreignKey: { name: "specialtyId", allowNull: false },
   as: "doctors",
@@ -16,13 +73,17 @@ Specialty.hasMany(Doctor, {
   onUpdate: "CASCADE",
 });
 
-// Un médico pertenece a una especialidad.
+// Un medico pertenece a una especialidad.
 Doctor.belongsTo(Specialty, {
   foreignKey: { name: "specialtyId", allowNull: false },
   as: "specialty",
   onDelete: "RESTRICT",
   onUpdate: "CASCADE",
 });
+
+// ==========================================
+// PATIENTS - APPOINTMENTS
+// ==========================================
 
 // Un paciente puede tener muchos turnos.
 Patient.hasMany(Appointment, {
@@ -40,7 +101,11 @@ Appointment.belongsTo(Patient, {
   onUpdate: "CASCADE",
 });
 
-// Un médico puede tener muchos turnos.
+// ==========================================
+// DOCTORS - APPOINTMENTS
+// ==========================================
+
+// Un medico puede tener muchos turnos.
 Doctor.hasMany(Appointment, {
   foreignKey: { name: "doctorId", allowNull: false },
   as: "appointments",
@@ -48,7 +113,7 @@ Doctor.hasMany(Appointment, {
   onUpdate: "CASCADE",
 });
 
-// Cada turno pertenece a un médico.
+// Cada turno pertenece a un medico.
 Appointment.belongsTo(Doctor, {
   foreignKey: { name: "doctorId", allowNull: false },
   as: "doctor",
@@ -64,4 +129,5 @@ export {
   Doctor,
   Nurse,
   Appointment,
+  RefreshToken,
 };
